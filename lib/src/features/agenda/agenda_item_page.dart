@@ -15,11 +15,13 @@ class AgendaItemPage extends StatefulWidget {
     required this.agenda,
     this.itemId,
     this.focusTime = false,
+    this.initialScheduleDay,
   });
 
   final AgendaController agenda;
   final String? itemId;
   final bool focusTime;
+  final DateTime? initialScheduleDay;
 
   @override
   State<AgendaItemPage> createState() => _AgendaItemPageState();
@@ -53,6 +55,7 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
     super.initState();
     widget.agenda.addListener(_onChanged);
     if (_creating) {
+      _scheduleDay = widget.initialScheduleDay;
       _loading = false;
       return;
     }

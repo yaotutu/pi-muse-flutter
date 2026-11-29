@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../network/api.dart';
 import '../../shared/workspace_events.dart';
+import 'agenda_calendar.dart';
 import 'agenda_client.dart';
 import 'agenda_models.dart';
 
@@ -15,34 +16,52 @@ class AgendaController extends ChangeNotifier {
   AgendaController({
     required AgendaClient client,
     required Stream<WorkspaceEvent> events,
-  }) : _client = client {
+    DateTime Function()? now,
+  }) : _client = client,
+       _now = now ?? DateTime.now {
     _subscription = events.listen(_onWorkspaceEvent);
   }
 
   final AgendaClient _client;
+  final DateTime Function() _now;
   late final StreamSubscription<WorkspaceEvent> _subscription;
 
   bool _disposed = false;
   bool _running = false;
   bool _dirty = false;
 
-  /// 列表筛选范围。
-  AgendaScope scope = AgendaScope.unfinished;
+  AgendaScope _scope = AgendaScope.unfinished;
+  AgendaView _view = AgendaView.week;
+  DateTime? _selectedDay;
+  String _query = '';
+  bool _searching = false;
+  bool _showUndated = false;
 
-  /// 列表搜索词。
-  String query = '';
+  AgendaScope get scope => _scope;
+  AgendaView get view => _view;
+  DateTime get selectedDay => _selectedDay ?? today;
+  String get query => _query;
+  bool get searching => _searching;
+  bool get showUndated => _showUndated;
 
-  /// 选中的日历日；为空时列表显示全部事项。
-  DateTime? selectedDay;
+  DateTime get today {
+    final now = _now();
+    return agendaDay(agendaTimeInZone(now, instanceZone) ?? now.toLocal());
+  }
 
-  /// 日历显示的月份。
-  DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+  AgendaDateRange get visibleRange => view.rangeFor(selectedDay);
+  bool get _global => searching || showUndated;
 
-  /// 列表当前展示的事项。
-  List<AgendaItem> items = const [];
+  ({AgendaDateRange? range, AgendaScope scope, String query}) get _request => (
+    range: _global ? null : visibleRange,
+    scope: _global ? scope : AgendaScope.all,
+    query: searching ? query : '',
+  );
 
-  /// 日历月份内的事项。
-  List<AgendaItem> monthItems = const [];
+  // 结果按实际请求归属，快速翻页时不会用迟到的响应覆盖新范围。
+  ({AgendaDateRange? range, AgendaScope scope, String query})? _loadedRequest;
+  List<AgendaItem> _items = const [];
+  List<AgendaItem> get items => _request == _loadedRequest ? _items : const [];
 
   /// 是否正在读取。
   bool loading = false;
@@ -62,16 +81,10 @@ class AgendaController extends ChangeNotifier {
   /// 打开事项时是否直接定位到时间设置。
   bool focusTime = false;
 
-  /// 当前月份的第一天。
-  DateTime get monthStart => DateTime(month.year, month.month);
-
   /// 服务端实例的时区。
   String? get instanceZone => _client.instanceZone;
 
-  /// 下个月的第一天，作为查询的排他边界。
-  DateTime get nextMonthStart => DateTime(month.year, month.month + 1);
-
-  /// 读取事项列表和当月事项。
+  /// 读取可见日期范围或跨日期列表。日历标记与日期列表共享同一响应。
   Future<void> refresh() async {
     if (_disposed) return;
     if (_running) {
@@ -80,38 +93,33 @@ class AgendaController extends ChangeNotifier {
     }
     _running = true;
     loading = true;
-    error = null;
     _notify();
     try {
-      final day = selectedDay;
-      // 列表和当月事项并发读取，避免串行等待两轮往返。
-      final listFuture = _client.list(
-        scope: scope,
-        query: query,
-        from: day,
-        to: day == null ? null : DateTime(day.year, day.month, day.day + 1),
-      );
-      final calendarFuture = _client.list(
-        scope: AgendaScope.all,
-        from: monthStart,
-        to: nextMonthStart,
-      );
-      final list = await listFuture;
-      final calendar = await calendarFuture;
-      if (_disposed) return;
-      items = list;
-      monthItems = calendar;
-    } catch (failure) {
-      if (_disposed) return;
-      error = agendaErrorMessage(failure);
+      await _client.loadInstanceZone();
+      while (!_disposed) {
+        _dirty = false;
+        error = null;
+        final request = _request;
+        try {
+          final result = await _client.list(
+            scope: request.scope,
+            query: request.query,
+            from: request.range?.start,
+            to: request.range?.end,
+          );
+          if (request == _request && !_disposed) {
+            _items = result;
+            _loadedRequest = request;
+          }
+        } catch (failure) {
+          if (request == _request) error = agendaErrorMessage(failure);
+        }
+        if (!_dirty && request == _request) break;
+      }
     } finally {
       _running = false;
       loading = false;
       _notify();
-      if (_dirty && !_disposed) {
-        _dirty = false;
-        unawaited(refresh());
-      }
     }
   }
 
@@ -121,39 +129,70 @@ class AgendaController extends ChangeNotifier {
     unawaited(refresh());
   }
 
-  /// 切换筛选范围。
-  Future<void> setScope(AgendaScope value) async {
+  void setScope(AgendaScope value) {
     if (scope == value) return;
-    scope = value;
-    _notify();
-    await refresh();
+    final previous = _request;
+    _scope = value;
+    _change(previous);
   }
 
-  /// 设置搜索词。
-  Future<void> setQuery(String value) async {
+  void setSearching(bool value) {
+    if (searching == value) return;
+    final previous = _request;
+    _searching = value;
+    if (!value) _query = '';
+    _change(previous);
+  }
+
+  void setQuery(String value) {
     final text = value.trim();
     if (query == text) return;
-    query = text;
-    _notify();
-    await refresh();
+    final previous = _request;
+    _query = text;
+    _change(previous);
   }
 
-  /// 选择或取消某一天。
-  Future<void> selectDay(DateTime? day) async {
-    final next = day == null ? null : DateTime(day.year, day.month, day.day);
-    if (selectedDay == next) return;
-    selectedDay = next;
-    _notify();
-    await refresh();
+  void setShowUndated(bool value) {
+    if (showUndated == value) return;
+    final previous = _request;
+    _showUndated = value;
+    _change(previous);
   }
 
-  /// 切换日历月份。
-  Future<void> setMonth(DateTime value) async {
-    final next = DateTime(value.year, value.month);
-    if (month == next) return;
-    month = next;
+  /// 返回键先退出搜索或未安排列表，再由外壳切换工作区入口。
+  bool closeSecondaryList() {
+    if (searching) {
+      setSearching(false);
+      return true;
+    }
+    if (showUndated) {
+      setShowUndated(false);
+      return true;
+    }
+    return false;
+  }
+
+  void setView(AgendaView value) {
+    if (view == value) return;
+    final previous = _request;
+    _view = value;
+    _change(previous);
+  }
+
+  void selectDay(DateTime day) {
+    final previous = _request;
+    _selectedDay = agendaDay(day);
+    _change(previous);
+  }
+
+  void _change(
+    ({AgendaDateRange? range, AgendaScope scope, String query}) previous,
+  ) {
+    if (previous != _request) {
+      error = null;
+      unawaited(refresh());
+    }
     _notify();
-    await refresh();
   }
 
   /// 读取单个事项。错误交给详情页展示，不覆盖列表的状态提示。
@@ -276,18 +315,17 @@ class AgendaController extends ChangeNotifier {
     }
   }
 
-  /// 把服务端返回的事项合并进本地列表。
+  /// 先更新当前列表里的记录，新出现的记录由范围回读加入。
   void _apply(AgendaItem item) {
-    items = _replace(items, item);
-    monthItems = _replace(monthItems, item);
-  }
-
-  List<AgendaItem> _replace(List<AgendaItem> source, AgendaItem item) {
-    final index = source.indexWhere((entry) => entry.id == item.id);
-    if (index < 0) return [...source, item];
-    final next = [...source];
-    next[index] = item;
-    return next;
+    final index = _items.indexWhere((entry) => entry.id == item.id);
+    if (index < 0) return;
+    final next = [..._items];
+    if (_loadedRequest?.scope == AgendaScope.unfinished && item.completed) {
+      next.removeAt(index);
+    } else {
+      next[index] = item;
+    }
+    _items = next;
   }
 
   void _onWorkspaceEvent(WorkspaceEvent event) {

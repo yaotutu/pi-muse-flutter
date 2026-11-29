@@ -75,12 +75,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
   void _selectDestination(WorkspaceDestination destination) {
     if (destination == _destination) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    final returningToAgenda =
+        _agendaBuilt && destination == WorkspaceDestination.agenda;
     setState(() {
       _destination = destination;
       if (destination == WorkspaceDestination.agenda) _agendaBuilt = true;
     });
-    // 回到日程页时重新读取，拿到服务端最新的事项。
-    if (destination == WorkspaceDestination.agenda) _agenda.refresh();
+    // 首次进入由日程页加载，返回时回读当前范围。
+    if (returningToAgenda) _agenda.refresh();
   }
 
   /// 业务引用的打开入口。按对象类型登记，聊天只渲染登记过的类型。
@@ -167,7 +169,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
     return PopScope(
       canPop: onChat,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !onChat) _selectDestination(WorkspaceDestination.chat);
+        if (didPop || onChat) return;
+        if (_destination == WorkspaceDestination.agenda &&
+            _agenda.closeSecondaryList()) {
+          return;
+        }
+        _selectDestination(WorkspaceDestination.chat);
       },
       child: AdaptiveWorkspaceShell(
         layout: layout,

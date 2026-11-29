@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pi_muse_flutter/src/app/workspace_page.dart';
 import 'package:pi_muse_flutter/src/features/agenda/agenda.dart';
+import 'package:pi_muse_flutter/src/features/agenda/agenda_calendar.dart';
 import 'package:pi_muse_flutter/src/features/appearance/appearance.dart';
 import 'package:pi_muse_flutter/src/features/chat/chat_controller.dart';
 import 'package:pi_muse_flutter/src/network/api.dart';
@@ -30,7 +31,124 @@ Map<String, dynamic> agendaItem(
   'reminders': <Json>[],
 };
 
+String _today() =>
+    formatAgendaDate(agendaTimeInZone(DateTime.now(), 'Asia/Shanghai')!);
+
 void main() {
+  testWidgets(
+    'calendar modes share a date and support festivals and undated items',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final api = AgendaTestApi()
+        ..items = [
+          agendaItem('holiday', '拜年', schedule: '2026-02-17'),
+          {
+            ...agendaItem('timed', '家庭聚会'),
+            'schedule': {'type': 'time', 'start': '2026-02-17T07:00:00Z'},
+            'due': {'type': 'time', 'value': '2026-02-17T09:30:00Z'},
+            'reminders': [
+              {
+                'id': 'r',
+                'kind': 'absolute',
+                'fireAt': '2026-02-17T01:00:00Z',
+                'status': 'pending',
+              },
+            ],
+          },
+          agendaItem('other', '周三的事项', schedule: '2026-02-18'),
+          agendaItem('undated', '无日期的待办'),
+        ];
+      final agenda = AgendaController(
+        client: AgendaClient(api),
+        events: const Stream.empty(),
+        now: () => DateTime.utc(2026, 2, 15, 16, 30),
+      );
+      addTearDown(agenda.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AgendaPage(
+            agenda: agenda,
+            keyboardVisible: false,
+            showCalendarPane: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(agenda.view, AgendaView.week);
+      expect(agenda.selectedDay, DateTime(2026, 2, 16));
+      expect(api.agendaQueries.single, {
+        'status': 'all',
+        'from': '2026-02-16',
+        'to': '2026-02-23',
+      });
+      expect(find.text('拜年'), findsOneWidget);
+      expect(find.text('周三的事项'), findsOneWidget);
+      expect(find.text('无日期的待办'), findsNothing);
+
+      api.agendaReadFailure = const ApiException(0);
+      await agenda.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('无法连接到服务器'), findsOneWidget);
+      expect(find.text('拜年'), findsOneWidget);
+      api.agendaReadFailure = null;
+      await agenda.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('无法连接到服务器'), findsNothing);
+      final readsBeforeSelection = api.agendaQueries.length;
+
+      await tester.tap(find.byKey(const ValueKey('agenda-day-2026-02-17')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('农历正月初一'), findsOneWidget);
+      expect(find.textContaining('春节放假'), findsOneWidget);
+      expect(find.text('拜年').hitTestable(), findsOneWidget);
+      expect(api.agendaQueries, hasLength(readsBeforeSelection));
+
+      await tester.tap(find.byTooltip('日视图'));
+      await tester.pumpAndSettle();
+      expect(agenda.selectedDay, DateTime(2026, 2, 17));
+      expect(find.text('全天'), findsOneWidget);
+      final reminder = find.text('09:00 提醒');
+      final schedule = find.text('15:00 安排');
+      expect(
+        tester.getTopLeft(reminder).dy,
+        lessThan(tester.getTopLeft(schedule).dy),
+      );
+      expect(find.text('周三的事项'), findsNothing);
+
+      await tester.tap(find.text('月'));
+      await tester.pumpAndSettle();
+      expect(agenda.selectedDay, DateTime(2026, 2, 17));
+      expect(api.agendaQueries.last, {
+        'status': 'all',
+        'from': '2026-01-26',
+        'to': '2026-03-02',
+      });
+      expect(find.text('2026年2月'), findsOneWidget);
+      expect(find.text('拜年'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '未安排'));
+      await tester.pumpAndSettle();
+      expect(find.text('无日期的待办'), findsOneWidget);
+      expect(find.text('家庭聚会'), findsNothing);
+      expect(api.agendaQueries.last, {'status': 'open'});
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(agenda.view, AgendaView.month);
+      expect(agenda.selectedDay, DateTime(2026, 2, 17));
+
+      await tester.tap(find.widgetWithText(FloatingActionButton, '新建事项'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AgendaItemPage>(find.byType(AgendaItemPage))
+            .initialScheduleDay,
+        DateTime(2026, 2, 17),
+      );
+    },
+  );
+
   testWidgets('the agenda destination lists items and keeps the chat draft', (
     tester,
   ) async {
@@ -46,7 +164,7 @@ void main() {
           'notes': null,
           'schedule': {
             'type': 'date',
-            'start': '2026-03-08',
+            'start': _today(),
             'timeZone': 'Asia/Shanghai',
           },
           'due': null,
@@ -110,7 +228,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('下个月').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('下一周').hitTestable(), findsOneWidget);
     expect(find.text('取快递').hitTestable(), findsOneWidget);
   });
 
@@ -278,7 +396,12 @@ void main() {
     final newItem = find.widgetWithText(FloatingActionButton, '新建事项');
     expect(newItem.hitTestable(), findsOneWidget);
     expect(tester.getSize(newItem).height, greaterThanOrEqualTo(48));
-    final listBounds = tester.getRect(find.byType(ListView));
+    final listBounds = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView && widget.key is PageStorageKey,
+      ),
+    );
     expect(
       listBounds.bottom,
       closeTo(tester.getTopLeft(find.byType(NavigationBar)).dy, 1),
@@ -342,9 +465,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final api = AgendaTestApi()
         ..items = [
-          agendaItem('item', '取快递', schedule: '2026-03-08'),
+          agendaItem('item', '取快递', schedule: _today()),
           for (var index = 0; index < 12; index++)
-            agendaItem('item-$index', '待办 $index'),
+            agendaItem('item-$index', '待办 $index', schedule: _today()),
         ];
       final chat = ChatController(api, () => api)..synchronized = true;
       chat.active.revision = 'revision';
@@ -374,20 +497,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final now = DateTime.now();
-      final monthTitle = find.text('${now.year}年${now.month}月');
+      final calendarTitle = find.byTooltip('下一周');
       final firstItem = find.text('取快递');
-      expect(monthTitle, findsOneWidget);
+      expect(calendarTitle, findsOneWidget);
       expect(firstItem, findsOneWidget);
 
       // 月历在左栏，事项列表在右栏。
       expect(
-        tester.getTopLeft(monthTitle).dx,
+        tester.getTopLeft(calendarTitle).dx,
         lessThan(tester.getTopLeft(firstItem).dx),
       );
       // 事项行和当月日期都在可视范围内。
       expect(firstItem.hitTestable(), findsOneWidget);
-      expect(find.text('15').hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('agenda-day-${_today()}')).hitTestable(),
+        findsOneWidget,
+      );
       final calendar = tester.widget<GridView>(find.byType(GridView));
       final cells =
           calendar.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
@@ -401,18 +526,19 @@ void main() {
       await tester.drag(firstItem, const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(firstItem.hitTestable(), findsNothing);
-      expect(monthTitle.hitTestable(), findsOneWidget);
-      expect(find.text('15').hitTestable(), findsOneWidget);
+      expect(calendarTitle.hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('agenda-day-${_today()}')).hitTestable(),
+        findsOneWidget,
+      );
 
-      // 搜索框与列表同栏。
+      // 全局搜索不受左侧日历和日期范围限制。
       await tester.tap(find.byTooltip('搜索事项'));
       await tester.pumpAndSettle();
       final search = find.byType(TextField);
       expect(search, findsOneWidget);
-      expect(
-        tester.getTopLeft(search).dx,
-        greaterThan(tester.getTopLeft(monthTitle).dx),
-      );
+      expect(find.byKey(const Key('agenda-calendar')), findsNothing);
+      expect(api.agendaQueries.last?['from'], isNull);
 
       // 竖屏宽窗口不分栏，保持单列。
       await tester.tap(find.byTooltip('关闭搜索'));
@@ -421,7 +547,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('agenda-pane-divider')), findsNothing);
       expect(
-        tester.getTopLeft(monthTitle).dy,
+        tester.getTopLeft(calendarTitle).dy,
         lessThan(tester.getTopLeft(find.text('未完成')).dy),
       );
     },

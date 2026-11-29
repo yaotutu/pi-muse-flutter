@@ -1,14 +1,47 @@
-import 'package:material_ui/material_ui.dart';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pi_muse_flutter/src/features/agenda/agenda.dart';
+import 'package:pi_muse_flutter/src/features/agenda/agenda_calendar.dart';
 import 'package:pi_muse_flutter/src/network/api.dart';
 import 'package:pi_muse_flutter/src/shared/workspace_events.dart';
 
 import '../../support/agenda_test_api.dart';
 
+final _march = (start: DateTime(2026, 3), end: DateTime(2026, 4));
+
+class _SlowAgendaApi extends AgendaTestApi {
+  final first = Completer<Json>();
+  final firstStarted = Completer<void>();
+
+  @override
+  Future<Json> get(String path, {Map<String, String>? query}) {
+    if (path == '/api/agenda/items' && !firstStarted.isCompleted) {
+      agendaQueries.add(query);
+      firstStarted.complete();
+      return first.future;
+    }
+    return super.get(path, query: query);
+  }
+}
+
 void main() {
+  test('calendar windows cross years and month paging clamps the day', () {
+    expect(AgendaView.week.rangeFor(DateTime(2027, 1, 1)), (
+      start: DateTime(2026, 12, 28),
+      end: DateTime(2027, 1, 4),
+    ));
+    expect(
+      AgendaView.month.move(DateTime(2027, 1, 31), 1),
+      DateTime(2027, 2, 28),
+    );
+    expect(
+      AgendaView.day.move(DateTime(2027, 1, 1), -1),
+      DateTime(2026, 12, 31),
+    );
+  });
+
   group('agenda moment', () {
     test('keeps the calendar day of a date-only value', () {
       final moment = parseAgendaMoment('2026-03-08');
@@ -139,11 +172,15 @@ void main() {
       expect(item.reminders.single.pending, isTrue);
       expect(item.completed, isFalse);
       expect(item.pinned, isFalse);
-      expect(item.days(), [
-        DateTime(2026, 3, 8),
-        DateTime(2026, 3, 9),
-        DateTime(2026, 3, 8),
-      ]);
+      final days = agendaDayItems([item], _march, 'Asia/Shanghai');
+      expect(
+        days[DateTime(2026, 3, 8)]!.single.points.map((entry) => entry.kind),
+        [AgendaDayKind.schedule, AgendaDayKind.reminder],
+      );
+      expect(
+        days[DateTime(2026, 3, 9)]!.single.points.single.kind,
+        AgendaDayKind.due,
+      );
     });
 
     test('skips items that do not carry an id', () {
@@ -162,7 +199,7 @@ void main() {
         },
         'reminders': <Json>[],
       });
-      expect(item.scheduleDays(), [
+      expect(agendaDayItems([item], _march, 'Asia/Shanghai').keys, [
         DateTime(2026, 3, 8),
         DateTime(2026, 3, 9),
         DateTime(2026, 3, 10),
@@ -183,10 +220,12 @@ void main() {
         ],
       });
       // 23:30Z 在 UTC+8 是次日 07:30，日历归属按实例时区。
-      expect(item.reminderDays(instanceZone: 'Asia/Shanghai'), [
+      expect(agendaDayItems([item], _march, 'Asia/Shanghai').keys, [
         DateTime(2026, 3, 9),
       ]);
-      expect(item.reminderDays(instanceZone: 'UTC'), [DateTime(2026, 3, 8)]);
+      expect(agendaDayItems([item], _march, 'UTC').keys, [
+        DateTime(2026, 3, 8),
+      ]);
     });
   });
 
@@ -302,6 +341,41 @@ void main() {
   });
 
   group('agenda controller', () {
+    test(
+      'a late calendar response cannot replace the newly selected week',
+      () async {
+        final api = _SlowAgendaApi()
+          ..items = [
+            {'id': 'new', 'title': '新一周的事项'},
+          ];
+        final controller = AgendaController(
+          client: AgendaClient(api),
+          events: const Stream.empty(),
+          now: () => DateTime.utc(2026, 12, 28),
+        );
+        addTearDown(controller.dispose);
+        final observed = <String>[];
+        controller.addListener(
+          () => observed.addAll(controller.items.map((item) => item.id)),
+        );
+        final refresh = controller.refresh();
+        await api.firstStarted.future;
+        controller.selectDay(DateTime(2027, 1, 6));
+        api.first.complete({
+          'items': [
+            {'id': 'old', 'title': '上一周的事项'},
+          ],
+        });
+        await refresh;
+        expect(api.agendaQueries.map((query) => query?['from']), [
+          '2026-12-28',
+          '2027-01-04',
+        ]);
+        expect(observed, isNot(contains('old')));
+        expect(controller.items.single.id, 'new');
+      },
+    );
+
     test('refreshes when the connection reports an agenda update', () async {
       final api = AgendaTestApi();
       final events = StreamController<WorkspaceEvent>();
@@ -313,13 +387,13 @@ void main() {
       addTearDown(events.close);
 
       await controller.refresh();
-      expect(api.agendaQueries.length, 2);
+      expect(api.agendaQueries.length, 1);
 
       events.add((name: 'agenda_updated', data: {'instanceId': 'x'}));
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
 
-      expect(api.agendaQueries.length, 4);
+      expect(api.agendaQueries.length, 2);
     });
 
     test('ignores unrelated workspace events', () async {
@@ -336,7 +410,7 @@ void main() {
       events.add((name: 'session_status_updated', data: {'instanceId': 'x'}));
       await Future<void>.delayed(Duration.zero);
 
-      expect(api.agendaQueries.length, 2);
+      expect(api.agendaQueries.length, 1);
     });
 
     test(
