@@ -228,10 +228,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
                     offstage: _destination != WorkspaceDestination.agenda,
                     child: TickerMode(
                       enabled: _destination == WorkspaceDestination.agenda,
-                      child: AgendaPage(
-                        agenda: _agenda,
-                        keyboardVisible: keyboardVisible,
-                        showCalendarPane: layout.useSplitPane,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => AgendaPage(
+                          agenda: _agenda,
+                          keyboardVisible: keyboardVisible,
+                          showCalendarPane:
+                              layout.useSplitPane &&
+                              constraints.maxWidth >= 680,
+                        ),
                       ),
                     ),
                   ),

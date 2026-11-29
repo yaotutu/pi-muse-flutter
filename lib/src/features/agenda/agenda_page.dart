@@ -39,16 +39,27 @@ class _AgendaPageState extends State<AgendaPage> {
 
   AgendaController get _agenda => widget.agenda;
   bool get _showCreate => !_agenda.searching && !widget.keyboardVisible;
+  AgendaView get _layoutDefault =>
+      widget.showCalendarPane ? AgendaView.month : AgendaView.week;
 
   @override
   void initState() {
     super.initState();
+    _agenda.setDefaultView(_layoutDefault, refresh: false);
     _agenda.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_agenda.refresh());
       _openFocus();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant AgendaPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.showCalendarPane != widget.showCalendarPane) {
+      _agenda.setDefaultView(_layoutDefault);
+    }
   }
 
   @override
@@ -235,8 +246,7 @@ class _AgendaPageState extends State<AgendaPage> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (globalList || widget.keyboardVisible) return _listPane(days);
-            final wide = widget.showCalendarPane && constraints.maxWidth >= 680;
-            if (wide) {
+            if (widget.showCalendarPane) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

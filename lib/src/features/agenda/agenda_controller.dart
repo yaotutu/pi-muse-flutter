@@ -31,14 +31,15 @@ class AgendaController extends ChangeNotifier {
   bool _dirty = false;
 
   AgendaScope _scope = AgendaScope.unfinished;
-  AgendaView _view = AgendaView.week;
+  AgendaView _defaultView = AgendaView.week;
+  AgendaView? _chosenView;
   DateTime? _selectedDay;
   String _query = '';
   bool _searching = false;
   bool _showUndated = false;
 
   AgendaScope get scope => _scope;
-  AgendaView get view => _view;
+  AgendaView get view => _chosenView ?? _defaultView;
   DateTime get selectedDay => _selectedDay ?? today;
   String get query => _query;
   bool get searching => _searching;
@@ -172,11 +173,19 @@ class AgendaController extends ChangeNotifier {
     return false;
   }
 
-  void setView(AgendaView value) {
-    if (view == value) return;
+  /// 首次挂载时由页面统一发起读取。布局变化后只刷新受影响的默认视图。
+  void setDefaultView(AgendaView value, {bool refresh = true}) {
+    if (_defaultView == value) return;
     final previous = _request;
-    _view = value;
-    _change(previous);
+    _defaultView = value;
+    if (refresh && _chosenView == null) _change(previous);
+  }
+
+  void setView(AgendaView value) {
+    final previous = _request;
+    final changed = view != value;
+    _chosenView = value;
+    if (changed) _change(previous);
   }
 
   void selectDay(DateTime day) {

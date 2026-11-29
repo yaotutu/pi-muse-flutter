@@ -389,7 +389,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('下一周').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('下个月').hitTestable(), findsOneWidget);
     expect(find.text('取快递').hitTestable(), findsOneWidget);
   });
 
@@ -617,7 +617,7 @@ void main() {
   });
 
   testWidgets(
-    'wide landscape splits the agenda into a calendar pane and an independent list pane',
+    'wide agenda defaults to month and remembers a manually chosen view',
     (tester) async {
       // TB300FU 横屏：1280x800 物理像素，密度 213，约 962x601 dp。
       tester.view.physicalSize = const Size(962, 601);
@@ -658,10 +658,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final calendarTitle = find.byTooltip('下一周');
+      final calendarTitle = find.byTooltip('下个月');
       final firstItem = find.text('取快递');
       expect(calendarTitle, findsOneWidget);
       expect(firstItem, findsOneWidget);
+      final selectedDay = DateTime.parse(_today());
+      final monthRange = AgendaView.month.rangeFor(selectedDay);
+      expect(api.agendaQueries.single, {
+        'status': 'all',
+        'from': formatAgendaDate(monthRange.start),
+        'to': formatAgendaDate(monthRange.end),
+      });
 
       // 月历在左栏，事项列表在右栏。
       expect(
@@ -700,9 +707,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('agenda-pane-divider')), findsNothing);
       expect(
-        tester.getTopLeft(calendarTitle).dy,
+        tester.getTopLeft(find.byTooltip('下一周')).dy,
         lessThan(tester.getTopLeft(find.text('未完成')).dy),
       );
+      await tester.tap(find.byTooltip('日视图'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('下一天'));
+      await tester.pumpAndSettle();
+      final tomorrow = shiftAgendaDay(selectedDay, 1);
+      final reads = api.agendaQueries.length;
+      tester.view.physicalSize = const Size(962, 601);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('agenda-pane-divider')), findsOneWidget);
+      expect(find.byTooltip('下一天').hitTestable(), findsOneWidget);
+      expect(
+        find.text('${tomorrow.year}年${tomorrow.month}月${tomorrow.day}日'),
+        findsOneWidget,
+      );
+      expect(api.agendaQueries, hasLength(reads));
     },
   );
 

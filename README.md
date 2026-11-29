@@ -25,7 +25,7 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 日程
 
-打开「日程」默认进入本周，在顶部切换日、周、月视图。手机竖屏上下排列，平板横屏左右并排，日期格一次显示完整。事项保存在服务端。
+打开「日程」时，手机单栏默认显示本周，平板横屏分栏默认显示本月，两种布局都选中今天。顶部可以切换日、周、月，旋转设备会保留手动选择的视图。日期格一次显示完整，事项保存在服务端。
 
 - 周视图按天分组，日视图按时间点排列，月视图显示选中日期的事项。日视图和周视图可在日历上左滑到下一周、右滑到上一周，选中的星期几随周保留。日期格显示农历、节日及已公布的中国大陆放假和调休。
 - 列表可切换「未完成」和「全部」，从列表顶部下拉刷新。顶部搜索跨日期匹配标题或备注，「未安排」可查看无日历日期的待办。
@@ -75,7 +75,7 @@ The app follows Material 3 Expressive guidance for navigation, color, and primar
 
 ### Agenda
 
-Open 日程 (Agenda) to see the current week by default. Switch between day, week, and month in the toolbar. The full date grid sits above the list on a phone in portrait and beside the list on a tablet in landscape. Items live on the server.
+Open 日程 (Agenda) to see the current week in a single pane or the current month in tablet landscape split view. Both select today. Switch between day, week, and month in the toolbar. Rotating the device keeps a manually chosen view. The full date grid stays visible, and items live on the server.
 
 - The week view groups items by day, the day view sorts entries by time, and the month view shows items for the selected date. In day and week views, swipe left on the calendar for the next week or right for the previous week. The selected weekday stays the same. Date cells show the Chinese lunar calendar, festivals, and published days off and makeup workdays in mainland China.
 - Switch between 未完成 (Unfinished) and 全部 (All), or pull down from the top of the list to refresh. Use the toolbar to search titles and notes across dates or open 未安排 (Unscheduled) to see to-dos without a calendar date.
