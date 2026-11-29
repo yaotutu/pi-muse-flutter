@@ -32,6 +32,7 @@ class _AgendaPageState extends State<AgendaPage> {
   final _weekHeaders = <DateTime, GlobalKey>{};
   String? _opening;
   DateTime? _pendingWeekScroll;
+  double _calendarDragStartX = 0;
 
   // 7 个日期列各预留 48dp，另加两侧留白。
   static const _calendarPaneWidth = 360.0;
@@ -136,6 +137,15 @@ class _AgendaPageState extends State<AgendaPage> {
     _agenda.selectDay(date);
   }
 
+  void _finishCalendarSwipe(DragEndDetails details) {
+    final distance = details.globalPosition.dx - _calendarDragStartX;
+    if (distance.abs() < 36) return;
+    // 日视图的箭头逐日翻页，横滑按周移动并保留星期几。
+    _selectDay(
+      AgendaView.week.move(_agenda.selectedDay, distance < 0 ? 1 : -1),
+    );
+  }
+
   void _toggleSearch() {
     final next = !_agenda.searching;
     if (!next) {
@@ -152,13 +162,21 @@ class _AgendaPageState extends State<AgendaPage> {
     final days = globalList
         ? const <DateTime, List<AgendaDayItem>>{}
         : agendaDayItems(_agenda.items, range, _agenda.instanceZone);
-    final calendar = AgendaCalendarView(
-      view: _agenda.view,
-      selectedDay: _agenda.selectedDay,
-      today: _agenda.today,
-      range: range,
-      days: days,
-      onDay: _selectDay,
+    final canSwipeWeek = _agenda.view != AgendaView.month;
+    final calendar = GestureDetector(
+      excludeFromSemantics: true,
+      onHorizontalDragDown: canSwipeWeek
+          ? (details) => _calendarDragStartX = details.globalPosition.dx
+          : null,
+      onHorizontalDragEnd: canSwipeWeek ? _finishCalendarSwipe : null,
+      child: AgendaCalendarView(
+        view: _agenda.view,
+        selectedDay: _agenda.selectedDay,
+        today: _agenda.today,
+        range: range,
+        days: days,
+        onDay: _selectDay,
+      ),
     );
     return Scaffold(
       appBar: AppBar(

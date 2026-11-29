@@ -35,6 +35,85 @@ String _today() =>
     formatAgendaDate(agendaTimeInZone(DateTime.now(), 'Asia/Shanghai')!);
 
 void main() {
+  testWidgets('calendar swipes flip adjacent weeks and preserve the weekday', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = AgendaTestApi()
+      ..items = [
+        agendaItem('current', '本周事项', schedule: '2026-12-30'),
+        agendaItem('next', '下周事项', schedule: '2027-01-06'),
+      ];
+    final agenda = AgendaController(
+      client: AgendaClient(api),
+      events: const Stream.empty(),
+      now: () => DateTime.utc(2026, 12, 30, 4),
+    );
+    addTearDown(agenda.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AgendaPage(
+          agenda: agenda,
+          keyboardVisible: false,
+          showCalendarPane: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final calendar = find.byKey(const Key('agenda-calendar'));
+    final list = find.byType(RefreshIndicator);
+    const left = Offset(-140, 0);
+    const right = Offset(140, 0);
+
+    expect(find.text('本周事项'), findsOneWidget);
+    await tester.drag(calendar, left);
+    await tester.pumpAndSettle();
+    expect(agenda.view, AgendaView.week);
+    expect(agenda.selectedDay, DateTime(2027, 1, 6));
+    expect(api.agendaQueries.last?['from'], '2027-01-04');
+    expect(find.text('下周事项'), findsOneWidget);
+    expect(find.text('本周事项'), findsNothing);
+    await tester.drag(calendar, right);
+    await tester.pumpAndSettle();
+    expect(agenda.selectedDay, DateTime(2026, 12, 30));
+
+    await tester.tap(find.byTooltip('日视图'));
+    await tester.pumpAndSettle();
+    final wednesday = find.byKey(const ValueKey('agenda-day-2026-12-30'));
+    await tester.drag(wednesday, left);
+    await tester.pumpAndSettle();
+    expect(find.text('2027年1月6日'), findsOneWidget);
+    expect(find.text('下周事项'), findsOneWidget);
+    await tester.drag(calendar, right);
+    await tester.pumpAndSettle();
+    expect(agenda.selectedDay, DateTime(2026, 12, 30));
+
+    await tester.drag(calendar, const Offset(26, 0));
+    await tester.drag(list, left);
+    await tester.pumpAndSettle();
+    expect(agenda.selectedDay, DateTime(2026, 12, 30));
+    await tester.tap(find.byTooltip('下一天'));
+    await tester.pumpAndSettle();
+    expect(agenda.selectedDay, DateTime(2026, 12, 31));
+    await tester.tap(wednesday);
+    await tester.pumpAndSettle();
+    expect(find.text('本周事项'), findsOneWidget);
+    final reads = api.agendaQueries.length;
+    await tester.drag(list, const Offset(0, 220));
+    await tester.pumpAndSettle();
+    expect(api.agendaQueries, hasLength(reads + 1));
+    expect(agenda.selectedDay, DateTime(2026, 12, 30));
+
+    await tester.tap(find.byTooltip('月视图'));
+    await tester.pumpAndSettle();
+    await tester.drag(calendar, left);
+    await tester.pumpAndSettle();
+    expect(agenda.selectedDay, DateTime(2026, 12, 30));
+  });
+
   testWidgets(
     'phone keeps all six calendar rows visible and refreshes the list',
     (tester) async {
