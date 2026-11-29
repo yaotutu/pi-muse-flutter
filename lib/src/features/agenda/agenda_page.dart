@@ -158,12 +158,36 @@ class _AgendaPageState extends State<AgendaPage> {
       today: _agenda.today,
       range: range,
       days: days,
-      onView: _agenda.setView,
       onDay: _selectDay,
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(_agenda.showUndated && !_agenda.searching ? '未安排' : '日程'),
+        titleSpacing: 12,
+        title: globalList
+            ? Text(_agenda.searching ? '搜索事项' : '未安排')
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<AgendaView>(
+                  segments: [
+                    for (final mode in AgendaView.values)
+                      ButtonSegment(
+                        value: mode,
+                        label: Text(mode.label),
+                        tooltip: '${mode.label}视图',
+                      ),
+                  ],
+                  selected: {_agenda.view},
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    minimumSize: WidgetStatePropertyAll(Size(52, 40)),
+                  ),
+                  onSelectionChanged: (value) => _agenda.setView(value.single),
+                ),
+              ),
         leading: _agenda.showUndated && !_agenda.searching
             ? BackButton(onPressed: () => _agenda.setShowUndated(false))
             : null,
@@ -177,11 +201,6 @@ class _AgendaPageState extends State<AgendaPage> {
             tooltip: _agenda.searching ? '关闭搜索' : '搜索事项',
             icon: Icon(_agenda.searching ? Icons.search_off : Icons.search),
             onPressed: _toggleSearch,
-          ),
-          IconButton(
-            tooltip: '刷新日程',
-            icon: const Icon(Icons.refresh),
-            onPressed: _agenda.refresh,
           ),
         ],
       ),
@@ -197,14 +216,18 @@ class _AgendaPageState extends State<AgendaPage> {
         top: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
+            if (globalList || widget.keyboardVisible) return _listPane(days);
             final wide = widget.showCalendarPane && constraints.maxWidth >= 680;
-            if (wide && !globalList) {
+            if (wide) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
                     width: _calendarPaneWidth,
-                    child: SingleChildScrollView(child: calendar),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: calendar,
+                    ),
                   ),
                   VerticalDivider(
                     key: const Key('agenda-pane-divider'),
@@ -218,15 +241,15 @@ class _AgendaPageState extends State<AgendaPage> {
             }
             return Column(
               children: [
-                if (!globalList && !widget.keyboardVisible)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight:
-                          constraints.maxHeight *
-                          (_agenda.view == AgendaView.month ? 0.62 : 0.53),
-                    ),
-                    child: SingleChildScrollView(child: calendar),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // 给筛选和可下拉刷新的列表留空间，日历在自身高度内排完整。
+                    maxHeight:
+                        constraints.maxHeight -
+                        (constraints.maxHeight / 3).clamp(0.0, 112.0),
                   ),
+                  child: calendar,
+                ),
                 Expanded(child: _listPane(days)),
               ],
             );
@@ -299,14 +322,19 @@ class _AgendaPageState extends State<AgendaPage> {
             ),
           ),
         Expanded(
-          child: AgendaList(
-            agenda: _agenda,
-            days: days,
-            weekDays: weekDays,
-            weekHeaders: _weekHeaders,
-            weekScroll: _weekScroll,
-            showCreate: _showCreate,
-            onOpen: _openItem,
+          child: RefreshIndicator(
+            onRefresh: _agenda.refresh,
+            child: SizedBox.expand(
+              child: AgendaList(
+                agenda: _agenda,
+                days: days,
+                weekDays: weekDays,
+                weekHeaders: _weekHeaders,
+                weekScroll: _weekScroll,
+                showCreate: _showCreate,
+                onOpen: _openItem,
+              ),
+            ),
           ),
         ),
       ],

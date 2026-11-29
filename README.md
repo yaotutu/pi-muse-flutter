@@ -25,10 +25,10 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 日程
 
-打开「日程」默认进入本周，可以切换日、周、月视图。手机竖屏上下排列，平板横屏左右并排。事项保存在服务端。
+打开「日程」默认进入本周，在顶部切换日、周、月视图。手机竖屏上下排列，平板横屏左右并排，日期格一次显示完整。事项保存在服务端。
 
 - 周视图按天分组，日视图按时间点排列，月视图显示选中日期的事项。日期格显示农历、节日及已公布的中国大陆放假和调休。
-- 列表可切换「未完成」和「全部」，搜索跨日期匹配标题或备注，右上角「未安排」可查看无日历日期的待办。
+- 列表可切换「未完成」和「全部」，从列表顶部下拉刷新。顶部搜索跨日期匹配标题或备注，「未安排」可查看无日历日期的待办。
 - 事项详情页可改标题、备注、安排时间和截止时间，添加、修改或取消提醒，也能标记完成、重新打开和置顶；两种布局都把保存和完成操作固定在底部。标记完成会取消该事项尚未触发的提醒，重新打开不会恢复它们。
 - 使用支持聊天业务引用的服务端查询日程时，点回复里的事项名称即可在聊天中预览时间、完成状态和备注，再点「查看详情」打开该事项。关闭预览或从详情返回时，可以从原来的位置继续阅读。记录事项成功后也可从回执卡片点「查看事项」或「修改时间」。
 
@@ -75,10 +75,10 @@ The app follows Material 3 Expressive guidance for navigation, color, and primar
 
 ### Agenda
 
-Open 日程 (Agenda) to see the current week by default. Switch between day, week, and month views. The calendar and list stack in phone portrait and sit side by side in tablet landscape. Items live on the server.
+Open 日程 (Agenda) to see the current week by default. Switch between day, week, and month in the toolbar. The full date grid sits above the list on a phone in portrait and beside the list on a tablet in landscape. Items live on the server.
 
 - The week view groups items by day, the day view sorts entries by time, and the month view shows items for the selected date. Date cells show the Chinese lunar calendar, festivals, and published days off and makeup workdays in mainland China.
-- Switch between 未完成 (Unfinished) and 全部 (All), search titles and notes across dates, or open 未安排 (Unscheduled) to see to-dos without a calendar date.
+- Switch between 未完成 (Unfinished) and 全部 (All), or pull down from the top of the list to refresh. Use the toolbar to search titles and notes across dates or open 未安排 (Unscheduled) to see to-dos without a calendar date.
 - The item page edits the title, notes, schedule, and deadline, adds, moves, or cancels reminders, and marks the item complete, reopens it, or pins it. Save and Mark complete stay at the bottom in both layouts. Completing an item cancels its pending reminders; reopening does not restore them.
 - When the server supports chat references, you can tap a completed or unfinished item’s name in an agenda reply to preview it in the chat. Tap 查看详情 (View details) to open the item page. After saving an item, you can also open it with 查看事项 (View item) or 修改时间 (Edit time) on the receipt card.
 

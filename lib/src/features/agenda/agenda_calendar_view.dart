@@ -33,7 +33,6 @@ class AgendaCalendarView extends StatelessWidget {
     required this.today,
     required this.range,
     required this.days,
-    required this.onView,
     required this.onDay,
   });
 
@@ -42,7 +41,6 @@ class AgendaCalendarView extends StatelessWidget {
   final DateTime today;
   final AgendaDateRange range;
   final Map<DateTime, List<AgendaDayItem>> days;
-  final ValueChanged<AgendaView> onView;
   final ValueChanged<DateTime> onDay;
 
   String get _title {
@@ -62,14 +60,14 @@ class AgendaCalendarView extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final scaler = MediaQuery.textScalerOf(context);
-    final dayStyle = theme.textTheme.labelLarge!;
-    final lunarStyle = theme.textTheme.labelSmall!;
-    final cellHeight =
-        (scaler.scale(dayStyle.fontSize!) * (dayStyle.height ?? 1.4) +
-                scaler.scale(lunarStyle.fontSize!) *
-                    (lunarStyle.height ?? 1.4) +
-                23)
-            .clamp(58.0, double.infinity);
+    final dateStyle = theme.textTheme.labelLarge!.copyWith(height: 1.1);
+    final lunarStyle = theme.textTheme.labelSmall!.copyWith(height: 1.1);
+    final preferredRowHeight =
+        ((scaler.scale(dateStyle.fontSize!) +
+                        scaler.scale(lunarStyle.fontSize!)) *
+                    1.1 +
+                16)
+            .clamp(48.0, double.infinity);
     final calendarDays = agendaDays(range).toList(growable: false);
     final selectedInfo = chineseCalendarDay(selectedDay);
     final status = _holidayStatus(selectedInfo);
@@ -86,37 +84,11 @@ class AgendaCalendarView extends StatelessWidget {
       color: colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: OverflowBar(
-                alignment: MainAxisAlignment.spaceBetween,
-                overflowAlignment: OverflowBarAlignment.start,
-                spacing: 8,
-                children: [
-                  SegmentedButton<AgendaView>(
-                    segments: [
-                      for (final mode in AgendaView.values)
-                        ButtonSegment(
-                          value: mode,
-                          label: Text(mode.label),
-                          tooltip: '${mode.label}视图',
-                        ),
-                    ],
-                    selected: {view},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (value) => onView(value.single),
-                  ),
-                  TextButton(
-                    onPressed: () => onDay(today),
-                    child: const Text('今天'),
-                  ),
-                ],
-              ),
-            ),
             Row(
               children: [
                 IconButton(
@@ -155,38 +127,63 @@ class AgendaCalendarView extends StatelessWidget {
                   ),
               ],
             ),
-            GridView.builder(
-              key: ValueKey('agenda-grid-${view.name}'),
-              shrinkWrap: true,
-              primary: false,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisExtent: cellHeight,
+            Flexible(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const columns = DateTime.daysPerWeek;
+                  final rows = calendarDays.length ~/ columns;
+                  final rowHeight = preferredRowHeight.clamp(
+                    0.0,
+                    constraints.maxHeight / rows,
+                  );
+                  return Column(
+                    key: ValueKey('agenda-grid-${view.name}'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var row = 0; row < rows; row++)
+                        SizedBox(
+                          height: rowHeight,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final day
+                                  in calendarDays
+                                      .skip(row * columns)
+                                      .take(columns))
+                                Expanded(
+                                  child: _DayCell(
+                                    day: day,
+                                    today: day == today,
+                                    selected: day == selectedDay,
+                                    spill:
+                                        view == AgendaView.month &&
+                                        day.month != selectedDay.month,
+                                    dateStyle: dateStyle,
+                                    lunarStyle: lunarStyle,
+                                    marks: {
+                                      for (final item
+                                          in days[day] ??
+                                              const <AgendaDayItem>[])
+                                        for (final point in item.points)
+                                          point.kind,
+                                    },
+                                    onTap: () => onDay(day),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
-              itemCount: calendarDays.length,
-              itemBuilder: (context, index) {
-                final day = calendarDays[index];
-                return _DayCell(
-                  day: day,
-                  today: day == today,
-                  selected: day == selectedDay,
-                  spill:
-                      view == AgendaView.month &&
-                      day.month != selectedDay.month,
-                  marks: {
-                    for (final item in days[day] ?? const <AgendaDayItem>[])
-                      for (final point in item.points) point.kind,
-                  },
-                  onTap: () => onDay(day),
-                );
-              },
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
               child: Text(
                 subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: colors.onSurfaceVariant,
@@ -213,6 +210,8 @@ class _DayCell extends StatelessWidget {
     required this.today,
     required this.selected,
     required this.spill,
+    required this.dateStyle,
+    required this.lunarStyle,
     required this.marks,
     required this.onTap,
   });
@@ -221,13 +220,14 @@ class _DayCell extends StatelessWidget {
   final bool today;
   final bool selected;
   final bool spill;
+  final TextStyle dateStyle;
+  final TextStyle lunarStyle;
   final Set<AgendaDayKind> marks;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final info = chineseCalendarDay(day);
     final status = _holidayStatus(info);
     final badge = info.isDayOff
@@ -275,69 +275,64 @@ class _DayCell extends StatelessWidget {
           child: InkWell(
             customBorder: shape,
             onTap: onTap,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
                     '${day.day}',
-                    maxLines: 1,
-                    style: theme.textTheme.labelLarge?.copyWith(
+                    style: dateStyle.copyWith(
                       color: numberColor,
                       fontWeight: selected || today
                           ? FontWeight.w700
                           : FontWeight.w500,
                     ),
                   ),
-                ),
-                Flexible(
-                  child: Text(
+                  Text(
                     info.shortLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: subColor,
-                    ),
+                    style: lunarStyle.copyWith(color: subColor),
                   ),
-                ),
-                SizedBox(
-                  height: 17,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (badge != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            decoration: BoxDecoration(
-                              color: info.isDayOff
-                                  ? colors.tertiaryContainer
-                                  : colors.secondaryContainer,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              badge,
-                              style: theme.textTheme.labelSmall?.copyWith(
+                  SizedBox(
+                    height: 12,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (badge != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                              ),
+                              decoration: BoxDecoration(
                                 color: info.isDayOff
-                                    ? colors.onTertiaryContainer
-                                    : colors.onSecondaryContainer,
+                                    ? colors.tertiaryContainer
+                                    : colors.secondaryContainer,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                badge,
+                                style: lunarStyle.copyWith(
+                                  color: info.isDayOff
+                                      ? colors.onTertiaryContainer
+                                      : colors.onSecondaryContainer,
+                                ),
                               ),
                             ),
-                          ),
-                        for (final kind in AgendaDayKind.values)
-                          if (marks.contains(kind))
-                            Icon(
-                              agendaDayIcon(kind),
-                              size: 10,
-                              color: agendaDayColor(kind, colors),
-                            ),
-                      ],
+                          for (final kind in AgendaDayKind.values)
+                            if (marks.contains(kind))
+                              Icon(
+                                agendaDayIcon(kind),
+                                size: 10,
+                                color: agendaDayColor(kind, colors),
+                              ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

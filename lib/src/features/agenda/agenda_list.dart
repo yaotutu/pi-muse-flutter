@@ -26,6 +26,8 @@ class AgendaList extends StatelessWidget {
   final bool showCreate;
   final ValueChanged<AgendaItem> onOpen;
 
+  static const _physics = AlwaysScrollableScrollPhysics();
+
   EdgeInsets get _padding =>
       EdgeInsets.fromLTRB(12, 4, 12, showCreate ? 88 : 24);
 
@@ -33,6 +35,7 @@ class AgendaList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (agenda.error case final error? when agenda.items.isEmpty) {
       return ListView(
+        physics: _physics,
         padding: _padding,
         children: [
           Text(error, textAlign: TextAlign.center),
@@ -56,6 +59,7 @@ class AgendaList extends StatelessWidget {
         return _empty(context, agenda.searching ? '没有符合条件的事项' : '没有未安排的事项');
       }
       return ListView.separated(
+        physics: _physics,
         padding: _padding,
         itemCount: items.length,
         separatorBuilder: (_, _) => const Divider(height: 1, indent: 56),
@@ -72,6 +76,7 @@ class AgendaList extends StatelessWidget {
     }
     return ListView(
       key: PageStorageKey((agenda.view, agenda.selectedDay)),
+      physics: _physics,
       padding: _padding,
       children: [
         _heading(context, header),
@@ -90,6 +95,7 @@ class AgendaList extends StatelessWidget {
     return SingleChildScrollView(
       key: PageStorageKey(('agenda-week', agenda.visibleRange.start)),
       controller: weekScroll,
+      physics: _physics,
       padding: _padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,6 +145,7 @@ class AgendaList extends StatelessWidget {
     final timed = points.where((entry) => entry.point.time != null);
     return ListView(
       key: PageStorageKey(('agenda-day', agenda.selectedDay)),
+      physics: _physics,
       padding: _padding,
       children: [
         _heading(context, header),
@@ -168,6 +175,7 @@ class AgendaList extends StatelessWidget {
   );
 
   Widget _empty(BuildContext context, String message) => ListView(
+    physics: _physics,
     padding: _padding,
     children: [
       Padding(

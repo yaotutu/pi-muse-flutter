@@ -36,6 +36,88 @@ String _today() =>
 
 void main() {
   testWidgets(
+    'phone keeps all six calendar rows visible and refreshes the list',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      final api = AgendaTestApi();
+      final agenda = AgendaController(
+        client: AgendaClient(api),
+        events: const Stream.empty(),
+        now: () => DateTime.utc(2027, 5, 1, 4),
+      );
+      addTearDown(agenda.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: const SizedBox(height: 80),
+            body: AgendaPage(
+              agenda: agenda,
+              keyboardVisible: false,
+              showCalendarPane: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final appBar = find.byType(AppBar);
+      final calendar = find.byKey(const Key('agenda-calendar'));
+      final search = find.byTooltip('搜索事项');
+      final undated = find.widgetWithText(TextButton, '未安排');
+      for (final control in [
+        for (final mode in AgendaView.values) find.byTooltip('${mode.label}视图'),
+        search,
+        undated,
+      ]) {
+        expect(find.descendant(of: appBar, matching: control), findsOneWidget);
+        expect(control.hitTestable(), findsOneWidget);
+      }
+      expect(find.widgetWithText(TextButton, '今天'), findsNothing);
+      expect(find.byTooltip('刷新日程'), findsNothing);
+      await tester.tap(find.byTooltip('月视图'));
+      await tester.pumpAndSettle();
+
+      final list = find.descendant(
+        of: find.byType(RefreshIndicator),
+        matching: find.byType(Scrollable),
+      );
+      final calendarRect = tester.getRect(calendar);
+      expect(tester.getTopLeft(list).dy, greaterThan(calendarRect.bottom));
+      expect(
+        find.descendant(of: calendar, matching: find.byType(Scrollable)),
+        findsNothing,
+      );
+      final dates = agendaDays(agenda.visibleRange).toList();
+      expect(dates, hasLength(42));
+      for (final day in dates) {
+        final cell = find.byKey(
+          ValueKey('agenda-day-${formatAgendaDate(day)}'),
+        );
+        expect(cell.hitTestable(), findsOneWidget);
+        expect(tester.getBottomLeft(cell).dy, lessThan(calendarRect.bottom));
+      }
+      expect(find.text('休'), findsWidgets);
+      expect(find.text('班'), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey('agenda-day-2027-05-31')));
+      await tester.pumpAndSettle();
+      expect(agenda.selectedDay, DateTime(2027, 5, 31));
+      expect(find.text('这一天没有事项'), findsOneWidget);
+
+      final readsBeforeRefresh = api.agendaQueries.length;
+      api.items = [agendaItem('refreshed', '刚同步的事项', schedule: '2027-05-31')];
+      await tester.drag(list, const Offset(0, 250));
+      await tester.pumpAndSettle();
+      expect(api.agendaQueries, hasLength(readsBeforeRefresh + 1));
+      expect(find.text('刚同步的事项'), findsOneWidget);
+      expect(tester.getRect(calendar), calendarRect);
+    },
+  );
+
+  testWidgets(
     'calendar modes share a date and support festivals and undated items',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -203,7 +285,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, '日程'), findsOneWidget);
+    expect(find.byTooltip('周视图').hitTestable(), findsOneWidget);
     expect(find.text('取快递'), findsOneWidget);
     // 列表显示安排时间，日历上同一天标记安排。
     expect(find.textContaining('安排'), findsWidgets);
@@ -392,7 +474,7 @@ void main() {
     );
     await tester.tap(find.text('日程'));
     await tester.pumpAndSettle();
-    expect(find.byType(GridView), findsOneWidget);
+    expect(find.byKey(const Key('agenda-calendar')), findsOneWidget);
     final newItem = find.widgetWithText(FloatingActionButton, '新建事项');
     expect(newItem.hitTestable(), findsOneWidget);
     expect(tester.getSize(newItem).height, greaterThanOrEqualTo(48));
@@ -411,7 +493,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
     await tester.pumpAndSettle();
-    expect(find.byType(GridView), findsNothing);
+    expect(find.byKey(const Key('agenda-calendar')), findsNothing);
     expect(newItem, findsNothing);
     expect(find.byType(SearchBar), findsOneWidget);
     expect(find.text('取快递').hitTestable(), findsOneWidget);
@@ -420,11 +502,11 @@ void main() {
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(api.agendaQueries.any((query) => query?['q'] == '快递'), isTrue);
-    expect(find.byType(GridView), findsNothing);
+    expect(find.byKey(const Key('agenda-calendar')), findsNothing);
     expect(newItem, findsNothing);
     await tester.tap(find.byTooltip('关闭搜索'));
     await tester.pumpAndSettle();
-    expect(find.byType(GridView), findsOneWidget);
+    expect(find.byKey(const Key('agenda-calendar')), findsOneWidget);
     expect(newItem.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -509,18 +591,10 @@ void main() {
       );
       // 事项行和当月日期都在可视范围内。
       expect(firstItem.hitTestable(), findsOneWidget);
-      expect(
-        find.byKey(ValueKey('agenda-day-${_today()}')).hitTestable(),
-        findsOneWidget,
-      );
-      final calendar = tester.widget<GridView>(find.byType(GridView));
-      final cells =
-          calendar.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-      expect(cells.mainAxisExtent, greaterThanOrEqualTo(48));
-      expect(
-        tester.getSize(find.byType(GridView)).width / cells.crossAxisCount,
-        greaterThanOrEqualTo(48),
-      );
+      final today = find.byKey(ValueKey('agenda-day-${_today()}'));
+      expect(today.hitTestable(), findsOneWidget);
+      expect(tester.getSize(today).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(today).height, greaterThanOrEqualTo(48));
 
       // 列表独立滚动，左侧月历不动。
       await tester.drag(firstItem, const Offset(0, -400));
