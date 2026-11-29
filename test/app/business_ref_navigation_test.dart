@@ -48,19 +48,21 @@ void main() {
 
   setUp(() {
     api = _AgendaApi()
-      ..items = [_item('item-1', '买牛奶', completed: true)];
+      ..items = [
+        _item('item-other', '买牛奶'),
+        {
+          ..._item('item-1', '买牛奶', completed: true),
+          'notes': '低脂牛奶两瓶',
+          'schedule': {'type': 'date', 'start': '2026-03-01'},
+        },
+      ];
     chat = ChatController(api, () => api)..synchronized = true;
     chat.active.revision = 'revision';
     chat.active.dirty = false;
     chat.active.history = [
       for (var index = 0; index < 27; index++)
         ChatMessage('message-$index', 'user', '消息 $index'),
-      ChatMessage(
-        'reply',
-        'assistant',
-        '买牛奶',
-        businessRefs: [_ref('item-1')],
-      ),
+      ChatMessage('reply', 'assistant', '买牛奶', businessRefs: [_ref('item-1')]),
       // 引用后面还有几条消息，滚动后引用仍在视野里。
       ChatMessage('message-27', 'user', '消息 27'),
       ChatMessage('message-28', 'user', '消息 28'),
@@ -93,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the chat reference opens the item of the exact id', (
+  testWidgets('the reference previews and opens the exact item on demand', (
     tester,
   ) async {
     await pumpWorkspace(tester);
@@ -101,9 +103,20 @@ void main() {
     await tester.tap(find.text('买牛奶'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AgendaItemPage), findsOneWidget);
-    // 按引用里的 ID 读取，已完成的事项也能打开。
+    expect(find.text('日程预览'), findsOneWidget);
+    expect(find.byType(AgendaItemPage), findsNothing);
+    expect(find.text('已完成'), findsOneWidget);
+    expect(find.text('低脂牛奶两瓶'), findsOneWidget);
+    expect(find.textContaining('安排：'), findsOneWidget);
     expect(api.itemReads, ['/api/agenda/items/item-1']);
+
+    await tester.tap(find.text('查看详情'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('日程预览'), findsNothing);
+    expect(find.byType(AgendaItemPage), findsOneWidget);
+    expect(api.itemReads, List.filled(2, '/api/agenda/items/item-1'));
+    expect(api.agendaWrites, isEmpty);
     expect(
       find.descendant(
         of: find.byType(AgendaItemPage),
@@ -114,7 +127,7 @@ void main() {
     expect(find.text('重新打开'), findsOneWidget);
   });
 
-  testWidgets('going back returns to the chat at the same position', (
+  testWidgets('closing the preview and returning from detail retain scroll', (
     tester,
   ) async {
     await pumpWorkspace(tester);
@@ -131,6 +144,17 @@ void main() {
 
     await tester.tap(find.text('买牛奶'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AgendaItemPage), findsNothing);
+    expect(find.text('日程预览'), findsNothing);
+    expect(position.pixels, closeTo(200, 1));
+
+    await tester.tap(find.text('买牛奶'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('查看详情'));
+    await tester.pumpAndSettle();
     expect(find.byType(AgendaItemPage), findsOneWidget);
 
     await tester.pageBack();
@@ -138,14 +162,13 @@ void main() {
 
     expect(find.byType(AgendaItemPage), findsNothing);
     expect(find.text('买牛奶'), findsOneWidget);
-    expect(
-      tester.state<ScrollableState>(scrollable).position,
-      same(position),
-    );
+    expect(tester.state<ScrollableState>(scrollable).position, same(position));
     expect(position.pixels, closeTo(200, 1));
   });
 
-  testWidgets('a missing record shows a clear outcome', (tester) async {
+  testWidgets('a failed preview can retry without opening details', (
+    tester,
+  ) async {
     chat.active.history = [
       ChatMessage(
         'reply',
@@ -159,7 +182,18 @@ void main() {
     await tester.tap(find.text('买牛奶'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AgendaItemPage), findsOneWidget);
+    expect(find.text('日程预览'), findsOneWidget);
     expect(find.text('事项不存在或已被删除'), findsOneWidget);
+    expect(find.text('查看详情'), findsNothing);
+
+    api.items = [_item('item-missing', '买牛奶')];
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AgendaItemPage), findsNothing);
+    expect(find.text('待完成'), findsOneWidget);
+    expect(find.text('查看详情'), findsOneWidget);
+    expect(api.itemReads, List.filled(2, '/api/agenda/items/item-missing'));
+    expect(api.agendaWrites, isEmpty);
   });
 }

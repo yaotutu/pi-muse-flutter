@@ -87,12 +87,16 @@ class _WorkspacePageState extends State<WorkspacePage> {
   BusinessRefNavigator get _businessRefNavigator =>
       BusinessRefNavigator({_agendaRefKind: _openAgendaRef});
 
-  /// 打开聊天里的日程事项引用。
-  ///
-  /// 引用只按 ID 打开并读取事项，不触发任何写入；返回后聊天还在原来的阅读位置。
-  void _openAgendaRef(BusinessRef ref) {
+  /// 在聊天上方按 ID 预览，只在用户选择查看详情时打开事项页。
+  Future<void> _openAgendaRef(BusinessRef ref) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(context).push<void>(
+    final openDetails = await showAgendaItemPreview(
+      context,
+      agenda: _agenda,
+      itemId: ref.id,
+    );
+    if (!mounted || openDetails != true) return;
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => AgendaItemPage(agenda: _agenda, itemId: ref.id),
       ),
