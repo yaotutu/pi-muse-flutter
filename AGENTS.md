@@ -26,7 +26,7 @@ Dart 文件采用 `snake_case.dart`，普通目录与 Markdown 文件用 ASCII �
 
 - 在工作区先读服务端 `docs/client-integration-guide.md`、`docs/client-notes.md` 及收件箱相关条目。联调时查目标实例 `/api/health`、`/docs`、`/openapi.json`。源码开发以服务端 `src/http/contracts/` 为协议定义，按实例版本核对已部署行为。
 - 服务端持有会话历史、运行状态和业务事实。连接级缓存、未发送草稿与本机 UI 偏好由客户端管理。更换连接或重置历史时，按连接代次、`sessionId` 与 `piSessionId` 隔离迟到响应。通知订阅由连接控制器统一分发。
-- 接入有专用视图的业务对象时遵守[聊天业务引用](../pi-muse-server/docs/capability-development.md#聊天业务引用)规范，独立检出时查阅[服务端能力模块开发规范](https://github.com/yaotutu/pi-muse/blob/main/docs/capability-development.md)。`features/chat/` 渲染消息中的引用入口，`app/` 将打开请求交给对应业务视图。
+- 开发有独立业务视图的模块时，参照[跨端功能模板](../pi-muse-server/docs/capability-development.md#有独立业务视图的能力)与[日程客户端实现](docs/agenda-client.md)。独立检出时从[服务端能力模块开发规范](https://github.com/yaotutu/pi-muse/blob/main/docs/capability-development.md)进入。`features/chat/` 渲染聊天业务引用，`app/` 将打开请求交给对应业务视图。
 - 安全存储只保存服务地址和 Session Token，AccessKey 用于换取 Token。Authorization 通过请求头传递。不记录凭据或真实用户会话。审批操作展示完整不可变预览并由用户逐次确认，分别呈现决定与执行状态。写入结果未明时先查权威状态。
 
 ## 开发与验收

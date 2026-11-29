@@ -67,7 +67,7 @@
 - **聊天日程预览**。同一窗口内所有日程预览共用宽度、高度和底部操作区。窗口空间不足时按边距收窄或缩短，较长内容在卡片内滚动。`test/app/business_ref_navigation_test.dart` 对比长短内容的卡片和按钮位置，并覆盖窄窗和放大字号。
 - **事项操作**。单栏和分栏共用筛选、搜索、置顶、完成、提醒和深链入口，以及相同的读写规则。
 
-`test/features/agenda/agenda_page_test.dart` 覆盖默认周视图、日月切换保留日期、农历与节假日、全局搜索和「未安排」、窄屏六行日期可点击、空列表下拉刷新和横屏分栏。
+[页面测试](../test/features/agenda/agenda_page_test.dart)覆盖单栏默认周视图、分栏默认月视图、旋转保留手动选择、窄屏完整日期格、搜索和下拉刷新。[控制器测试](../test/features/agenda/agenda_test.dart)覆盖通知回读、旧查询响应丢弃和写入结果未明时的回读。[聊天导航测试](../test/app/business_ref_navigation_test.dart)覆盖预览与详情按 ID 打开、返回保留阅读位置，以及长短内容的预览尺寸和操作位置一致。后续功能可沿用这些测试入口和样例。
 
 ## 验收
 
