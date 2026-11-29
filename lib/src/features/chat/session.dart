@@ -23,12 +23,11 @@ enum SessionScheduleDisposition {
   final String value;
 }
 
-/// 会话附属的计划任务与监控快照。
+/// 会话附属的定时任务快照。
 class SessionSchedules {
   SessionSchedules.fromJson(Json json)
     : revision = json['scheduleRevision'] as String,
-      jobs = _titles(json['jobs']),
-      monitors = _titles(json['monitors']) {
+      jobs = _titles(json['jobs']) {
     if (!_validRevision.hasMatch(revision)) throw const FormatException();
   }
 
@@ -39,9 +38,8 @@ class SessionSchedules {
 
   final String revision;
   final List<String> jobs;
-  final List<String> monitors;
 
-  bool get isEmpty => jobs.isEmpty && monitors.isEmpty;
+  bool get isEmpty => jobs.isEmpty;
 }
 
 /// 会话变更的核对结果。

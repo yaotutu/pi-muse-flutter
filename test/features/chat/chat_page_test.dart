@@ -190,22 +190,6 @@ class _ExecutionApi extends SessionTestApi {
             },
           ],
         };
-      case '/api/monitors':
-        expect(query?['sessionId'], mainSession);
-        return {
-          'monitors': [
-            {
-              'id': 'mon-1',
-              'title': '官网更新监控',
-              'url': 'https://example.com',
-              'condition': 'change',
-              'intervalMinutes': 30,
-              'status': 'active',
-              'createdAt': '2026-01-01T00:00:00.000Z',
-              'checks': 2,
-            },
-          ],
-        };
       default:
         return super.get(path, query: query);
     }
@@ -292,8 +276,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('每日早报'), findsOneWidget);
       expect(find.textContaining('每天 08:30'), findsOneWidget);
-      expect(find.text('官网更新监控'), findsOneWidget);
-      expect(find.textContaining('每 30 分钟'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('保留草稿'), findsOneWidget);

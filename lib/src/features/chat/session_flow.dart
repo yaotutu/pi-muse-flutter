@@ -80,7 +80,7 @@ class _SessionFlow {
 
   String sessionPath(String id) => '/api/sessions/${Uri.encodeComponent(id)}';
 
-  /// 读取会话关联的任务与监控。
+  /// 读取会话关联的定时任务。
   Future<SessionSchedules> readSessionSchedules(String id) async {
     try {
       final data = await chat.api.get('${sessionPath(id)}/schedules');

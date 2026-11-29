@@ -192,7 +192,7 @@ class ChatController extends ChangeNotifier {
   SessionScheduleDisposition? pendingSessionDeletion(String id) =>
       _sessions.pendingSessionDeletion(id);
 
-  /// 读取会话关联的任务与监控。
+  /// 读取会话关联的定时任务。
   Future<SessionSchedules> readSessionSchedules(String id) =>
       _sessions.readSessionSchedules(id);
 

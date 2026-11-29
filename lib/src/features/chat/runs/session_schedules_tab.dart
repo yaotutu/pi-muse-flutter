@@ -22,7 +22,6 @@ class SessionSchedulesTab extends StatefulWidget {
 class SessionSchedulesTabState extends State<SessionSchedulesTab>
     with AutomaticKeepAliveClientMixin {
   List<Json> _jobs = const [];
-  List<Json> _monitors = const [];
   bool _loading = false;
   bool _failed = false;
   bool _loaded = false;
@@ -69,20 +68,13 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
       _failed = false;
     });
     try {
-      final results = await Future.wait([
-        widget.chat.readExecution(
-          '/api/jobs',
-          query: {'sessionId': widget.sessionId},
-        ),
-        widget.chat.readExecution(
-          '/api/monitors',
-          query: {'sessionId': widget.sessionId},
-        ),
-      ]);
+      final result = await widget.chat.readExecution(
+        '/api/jobs',
+        query: {'sessionId': widget.sessionId},
+      );
       if (!mounted || request != _request) return;
       setState(() {
-        _jobs = (results[0]['jobs'] as List? ?? const []).cast<Json>();
-        _monitors = (results[1]['monitors'] as List? ?? const []).cast<Json>();
+        _jobs = (result['jobs'] as List? ?? const []).cast<Json>();
         _loaded = true;
       });
     } catch (_) {
@@ -101,7 +93,7 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
         if (!widget.chat.synchronized) {
           return const Center(child: Text('会话状态待同步'));
         }
-        final hasItems = _jobs.isNotEmpty || _monitors.isNotEmpty;
+        final hasItems = _jobs.isNotEmpty;
         return RefreshIndicator(
           onRefresh: _load,
           child: ListView(
@@ -131,7 +123,7 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '在聊天中让助手设置的定时提醒、周期任务或网页监控都会归集在这里。',
+                        '在聊天中让助手设置的一次性或每日定时任务都会归集在这里。',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -140,15 +132,7 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
                     ],
                   ),
                 ),
-              if (_jobs.isNotEmpty) ...[
-                if (_monitors.isNotEmpty)
-                  const _ScheduleSectionHeader(title: '定时任务'),
-                for (final job in _jobs) _buildJobCard(job),
-              ],
-              if (_monitors.isNotEmpty) ...[
-                const _ScheduleSectionHeader(title: '网页监控'),
-                for (final monitor in _monitors) _buildMonitorCard(monitor),
-              ],
+              for (final job in _jobs) _buildJobCard(job),
               if (_failed && hasItems)
                 TextButton(onPressed: _load, child: const Text('刷新失败，点此重试')),
             ],
@@ -173,7 +157,6 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
     final error = executionText(job['error']);
     final lastResult = executionText(job['lastResult']);
     return _ScheduleItemCard(
-      icon: Icons.schedule_outlined,
       title: title,
       status: status,
       subtitle: scheduleParts.isEmpty ? null : scheduleParts.join(' · '),
@@ -181,55 +164,10 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
       detailIsError: error != null,
     );
   }
-
-  Widget _buildMonitorCard(Json monitor) {
-    final title =
-        executionText(monitor['title']) ??
-        executionText(monitor['url']) ??
-        '网页监控';
-    final status = executionText(monitor['status']);
-    final condition = executionText(monitor['condition']);
-    final value = executionText(monitor['value']);
-    final interval = monitor['intervalMinutes'];
-    final lastChecked = _formatScheduleTime(monitor['lastCheckedAt']);
-    final parts = <String>[
-      condition == 'contains' && value != null ? '包含关键词「$value」' : '页面变化时通知',
-      if (interval is num) '每 ${interval.toInt()} 分钟',
-      if (lastChecked != null) '上次检查 $lastChecked',
-    ];
-    final error = executionText(monitor['error']);
-    return _ScheduleItemCard(
-      icon: Icons.travel_explore_outlined,
-      title: title,
-      status: status,
-      subtitle: parts.join(' · '),
-      detail: error ?? executionText(monitor['url']),
-      detailIsError: error != null,
-    );
-  }
-}
-
-class _ScheduleSectionHeader extends StatelessWidget {
-  const _ScheduleSectionHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-    child: Text(
-      title,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
 }
 
 class _ScheduleItemCard extends StatelessWidget {
   const _ScheduleItemCard({
-    required this.icon,
     required this.title,
     required this.status,
     this.subtitle,
@@ -237,7 +175,6 @@ class _ScheduleItemCard extends StatelessWidget {
     this.detailIsError = false,
   });
 
-  final IconData icon;
   final String title;
   final String? status;
   final String? subtitle;
@@ -250,18 +187,12 @@ class _ScheduleItemCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final statusLabel = _scheduleStatusLabel(status);
     final badgeBg = switch (status) {
-      'running' ||
-      'active' ||
-      'scheduled' ||
-      'queued' => colors.primaryContainer,
+      'running' || 'scheduled' || 'queued' => colors.primaryContainer,
       'failed' => colors.errorContainer,
       _ => colors.surfaceContainerHighest,
     };
     final badgeFg = switch (status) {
-      'running' ||
-      'active' ||
-      'scheduled' ||
-      'queued' => colors.onPrimaryContainer,
+      'running' || 'scheduled' || 'queued' => colors.onPrimaryContainer,
       'failed' => colors.onErrorContainer,
       _ => colors.onSurfaceVariant,
     };
@@ -278,7 +209,11 @@ class _ScheduleItemCard extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 18, color: colors.onSurfaceVariant),
+            child: Icon(
+              Icons.schedule_outlined,
+              size: 18,
+              color: colors.onSurfaceVariant,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -354,8 +289,6 @@ String _scheduleStatusLabel(Object? status) => switch (status) {
   'failed' => '失败',
   'cancelled' => '已取消',
   'queued' => '排队中',
-  'active' => '监控中',
-  'stopped' => '已停止',
   _ => executionStatus(status),
 };
 

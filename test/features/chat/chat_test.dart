@@ -134,11 +134,7 @@ const _removed = {
 };
 const _scheduleRevision =
     '0000000000000000000000000000000000000000000000000000000000000000';
-Json _schedules() => {
-  'scheduleRevision': _scheduleRevision,
-  'jobs': [],
-  'monitors': [],
-};
+Json _schedules() => {'scheduleRevision': _scheduleRevision, 'jobs': []};
 
 Future<void> _tick() => Future<void>.delayed(Duration.zero);
 const topicId = 'e1da5342-a4cc-42db-af18-fb9f3f2cf921';

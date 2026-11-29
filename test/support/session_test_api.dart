@@ -30,9 +30,6 @@ class SessionTestApi extends MuseApi {
         'jobs': [
           {'id': 'job', 'title': '任务 $revision'},
         ],
-        'monitors': [
-          {'id': 'monitor', 'title': '更新监控'},
-        ],
       };
     }
     return {

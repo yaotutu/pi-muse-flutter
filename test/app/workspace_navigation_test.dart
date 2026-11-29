@@ -124,7 +124,6 @@ void main() {
       );
       await openAction('新计划', '删除');
       expect(find.text('定时任务：任务 1'), findsOneWidget);
-      expect(find.text('网页监控：更新监控'), findsOneWidget);
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(api.deletes, isEmpty);
@@ -134,7 +133,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, '删除会话'));
       await tester.pumpAndSettle();
-      expect(find.text('任务或监控已变化，请核对新清单后再确认。'), findsOneWidget);
+      expect(find.text('定时任务已变化，请核对新清单后再确认。'), findsOneWidget);
       expect(find.text('定时任务：任务 3'), findsOneWidget);
       expect(
         tester

@@ -214,7 +214,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
         setState(
           () => _message = error is ApiException && error.status == 404
               ? '会话已不存在。'
-              : '无法读取关联任务和监控，请重试。',
+              : '无法读取关联定时任务，请重试。',
         );
       }
     } finally {
@@ -241,7 +241,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
     } catch (error) {
       if (!mounted) return;
       if (error is ApiException && error.code == 'SESSION_SCHEDULES_CHANGED') {
-        await _load(message: '任务或监控已变化，请核对新清单后再确认。');
+        await _load(message: '定时任务已变化，请核对新清单后再确认。');
       } else {
         setState(() => _message = _sessionError(error));
       }
@@ -284,11 +284,9 @@ class _DeleteDialogState extends State<_DeleteDialog> {
                 '删除「${session?.title ?? widget.session.title}」会永久移除聊天历史和反馈，并清除该会话的本地草稿。正在生成的回复也会停止。',
               ),
               if (schedules != null && session != null) ...[
-                if (schedules.isEmpty) const _SessionStatus('此会话没有关联的定时任务或监控。'),
+                if (schedules.isEmpty) const _SessionStatus('此会话没有关联的定时任务。'),
                 for (final title in schedules.jobs)
                   _SessionStatus('定时任务：$title'),
-                for (final title in schedules.monitors)
-                  _SessionStatus('网页监控：$title'),
                 if (!schedules.isEmpty)
                   RadioGroup<SessionScheduleDisposition>(
                     groupValue: choice,
@@ -302,7 +300,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
                           contentPadding: EdgeInsets.zero,
                         ),
                         RadioListTile(
-                          title: const Text('一并删除任务和监控'),
+                          title: const Text('一并删除定时任务'),
                           value: SessionScheduleDisposition.delete,
                           enabled: !busy && pending == null,
                           contentPadding: EdgeInsets.zero,
@@ -314,7 +312,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               if (_loading || busy || _message != null || session == null)
                 _SessionStatus(
                   _loading
-                      ? '正在读取关联任务和监控…'
+                      ? '正在读取关联定时任务…'
                       : busy
                       ? '正在连接服务器…'
                       : _message ?? '会话已不存在。',
