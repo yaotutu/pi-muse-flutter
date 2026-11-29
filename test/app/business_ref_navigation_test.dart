@@ -33,12 +33,12 @@ Json _item(String id, String title, {bool completed = false}) => {
   'reminders': const <Json>[],
 };
 
-BusinessRef _ref(String id) => BusinessRef.tryParse({
+BusinessRef _ref(String id, {String text = '买牛奶'}) => BusinessRef.tryParse({
   'kind': 'agenda_item',
   'id': id,
-  'text': '买牛奶',
+  'text': text,
   'start': 0,
-  'end': 3,
+  'end': text.length,
 })!;
 
 void main() {
@@ -78,13 +78,23 @@ void main() {
     appearance.dispose();
   });
 
-  Future<void> pumpWorkspace(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 700);
+  Future<void> pumpWorkspace(
+    WidgetTester tester, {
+    Size size = const Size(390, 700),
+    double textScale = 1,
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: WorkspacePage(
           chat: chat,
           appearance: appearance,
@@ -165,6 +175,77 @@ void main() {
     expect(tester.state<ScrollableState>(scrollable).position, same(position));
     expect(position.pixels, closeTo(200, 1));
   });
+
+  for (final size in [const Size(320, 480), const Size(962, 601)]) {
+    testWidgets('agenda previews have stable geometry at $size', (
+      tester,
+    ) async {
+      const longLabel = '内容较多的事项';
+      api.items = [
+        _item('short', '短'),
+        {
+          ..._item('long', List.filled(5, '标题较长的事项').join()),
+          'schedule': {'type': 'date', 'start': '2026-03-01'},
+          'due': {'type': 'date', 'value': '2026-03-02'},
+          'notes': List.filled(8, '这是一条长备注。').join(),
+        },
+      ];
+      chat.active.history = [
+        ChatMessage(
+          'short',
+          'assistant',
+          '短',
+          businessRefs: [_ref('short', text: '短')],
+        ),
+        ChatMessage(
+          'long',
+          'assistant',
+          longLabel,
+          businessRefs: [_ref('long', text: longLabel)],
+        ),
+      ];
+      final narrow = size.width < 400;
+      await pumpWorkspace(tester, size: size, textScale: narrow ? 1.7 : 1);
+
+      final dialog = find.byType(Dialog);
+      final card = find.descendant(
+        of: dialog,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.type == MaterialType.card,
+        ),
+      );
+      final details = find.widgetWithText(FilledButton, '查看详情');
+      await tester.ensureVisible(find.text('短'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('短'));
+      await tester.pumpAndSettle();
+      final shortRect = tester.getRect(card);
+      final detailsRect = tester.getRect(details);
+      await tester.tap(find.text('关闭'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text(longLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(longLabel));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(card), shortRect);
+      expect(tester.getRect(details), detailsRect);
+      expect(tester.takeException(), isNull);
+
+      if (narrow) {
+        final scrollable = find.descendant(
+          of: dialog,
+          matching: find.byType(Scrollable),
+        );
+        final position = tester.state<ScrollableState>(scrollable).position;
+        expect(position.maxScrollExtent, greaterThan(0));
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(details), detailsRect);
+        expect(find.text('查看详情').hitTestable(), findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('a failed preview can retry without opening details', (
     tester,
