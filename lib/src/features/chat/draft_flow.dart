@@ -126,6 +126,10 @@ class _DraftFlow {
         conversation.liveReplies
           ..clear()
           ..addAll(pending.replies);
+        // 回复转成会话里的在途消息，引用一起转过去。
+        conversation.liveBusinessRefs
+          ..clear()
+          ..addAll(pending.businessRefs);
         conversation.submission = null;
         conversation.error = null;
         conversation.lastRun = run;
@@ -172,6 +176,36 @@ class _DraftFlow {
     chat._changed();
   }
 
+  /// 记录运行过程中推送的业务引用。
+  ///
+  /// 引用由服务端确认后下发，绑定到助手消息正文的精确区间。事件里的 `content` 是
+  /// 服务端给出的权威正文：流式文本按 SDK 的分块拼接，可能和历史里的段落分隔不
+  /// 一致，引用绑定在权威正文上，正文也一并对齐。
+  ///
+  /// [replies] 是这条消息在本次运行里的正文，[target] 是它的引用表。事件给出的是
+  /// 一条消息的完整引用，同一条消息以最后一次收到的为准。
+  void _recordBusinessReferences(
+    Conversation conversation,
+    Json data, {
+    required Map<String, String> replies,
+    required Map<String, List<BusinessRef>> target,
+  }) {
+    final references = businessRefsFromEvent(data);
+    if (references == null) return;
+    if (!chat._owns(conversation)) return;
+    final content = references.content;
+    // 只对齐已经在流的正文，避免把还没写完的消息提前当成完整回复。
+    if (content != null && replies.containsKey(references.messageId)) {
+      replies[references.messageId] = content;
+      // 挂在其它运行上的回复另有一份正文，这里一并对齐。
+      if (conversation.liveReplies.containsKey(references.messageId)) {
+        conversation.liveReplies[references.messageId] = content;
+      }
+    }
+    target[references.messageId] = references.refs;
+    chat._changed();
+  }
+
   /// 断开当前会话挂接的运行流。
   void detachAttachedStream(
     Conversation conversation, {
@@ -183,6 +217,7 @@ class _DraftFlow {
     if (clearReplies) {
       conversation.attachedRunId = null;
       conversation.liveReplies.clear();
+      conversation.liveBusinessRefs.clear();
       conversation.liveUserMessage = null;
     }
   }
@@ -239,6 +274,12 @@ class _DraftFlow {
             chat._changed();
           case 'CUSTOM':
             _recordAgendaReceipt(conversation, data);
+            _recordBusinessReferences(
+              conversation,
+              data,
+              replies: streamed,
+              target: conversation.liveBusinessRefs,
+            );
           case 'RUN_FINISHED':
           case 'RUN_ERROR':
             break;
@@ -410,6 +451,12 @@ class _DraftFlow {
             chat._changed();
           case 'CUSTOM':
             _recordAgendaReceipt(conversation, data);
+            _recordBusinessReferences(
+              conversation,
+              data,
+              replies: pending.replies,
+              target: pending.businessRefs,
+            );
           case 'RUN_FINISHED':
             pending._streamTerminal =
                 pending._streamTerminal ||

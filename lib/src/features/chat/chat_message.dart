@@ -35,6 +35,7 @@ class ChatMessage {
     this.reaction,
     this.saved = false,
     this.agendaReceipt,
+    this.businessRefs = const [],
   });
 
   factory ChatMessage.fromJson(Json json) {
@@ -54,6 +55,7 @@ class ChatMessage {
       reaction: feedbackAvailable ? _readReaction(feedback) : null,
       saved: feedbackAvailable && _readSaved(feedback),
       agendaReceipt: agendaReceiptFromMessage(json),
+      businessRefs: businessRefsFromMessage(json),
       attachments:
           (json['attachments'] as List?)
               ?.cast<Json>()
@@ -77,6 +79,9 @@ class ChatMessage {
   /// 助手消息上的事项回执。回执只是快照，修改要按 itemId 回读事项。
   final AgendaReceipt? agendaReceipt;
 
+  /// 助手消息上的业务引用。引用由服务端校验后绑定到正文里的显示位置。
+  final List<BusinessRef> businessRefs;
+
   String get visibleText =>
       role == 'assistant' ? visibleAssistantText(text) : text;
   bool get canQuote =>
@@ -96,6 +101,7 @@ class ChatMessage {
         feedbackAvailable: feedbackAvailable,
         reaction: reaction,
         saved: saved,
+        businessRefs: businessRefs,
       );
 }
 

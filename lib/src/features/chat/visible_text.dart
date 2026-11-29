@@ -10,12 +10,21 @@ final _markdownControl = RegExp(
 );
 final _backticks = RegExp(r'`+');
 
-String visibleAssistantText(String text) {
+String visibleAssistantText(
+  String text, {
+  void Function(int start, int end, int visibleStart)? onLinkableRange,
+}) {
   final visible = StringBuffer();
+  void appendText(int start, int end) {
+    if (end <= start) return;
+    onLinkableRange?.call(start, end, visible.length);
+    visible.write(text.substring(start, end));
+  }
+
   var position = 0;
   for (final match in _markdownControl.allMatches(text)) {
     if (match.start < position) continue;
-    visible.write(text.substring(position, match.start));
+    appendText(position, match.start);
     position = match.end;
     final fence = match[1];
     if (fence != null) {
@@ -61,11 +70,12 @@ String visibleAssistantText(String text) {
       } else if (_partialTag.hasMatch(text.substring(match.start))) {
         return visible.toString();
       } else {
-        visible.write('<');
+        appendText(match.start, position);
       }
     }
   }
-  return (visible..write(text.substring(position))).toString();
+  appendText(position, text.length);
+  return visible.toString();
 }
 
 extension on Iterable<RegExpMatch> {

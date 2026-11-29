@@ -16,6 +16,7 @@ class ChatMessageView extends StatelessWidget {
     this.onToggleSaved,
     this.onVerifyFeedback,
     this.feedbackState,
+    this.businessRefNavigator,
   });
 
   final ChatMessage message;
@@ -27,6 +28,9 @@ class ChatMessageView extends StatelessWidget {
   final ValueChanged<bool>? onToggleSaved;
   final VoidCallback? onVerifyFeedback;
   final FeedbackRequestState? feedbackState;
+
+  // 业务引用的打开入口。没有登记的类型按普通正文展示。
+  final BusinessRefNavigator? businessRefNavigator;
 
   Future<void> _copy(BuildContext context, String text) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -279,6 +283,16 @@ class ChatMessageView extends StatelessWidget {
     }
 
     final actions = _replyActions(context, text, hasText);
+    // 业务引用绑定到正文里对应的文字；客户端没有对应视图的类型按普通正文展示。
+    final navigator = businessRefNavigator;
+    final linked = message.businessRefs.isEmpty || navigator == null
+        ? BusinessRefText(source: text, links: const [])
+        : linkedAssistantText(
+            message.text,
+            message.businessRefs
+                .where((ref) => navigator.openerFor(ref.kind) != null)
+                .toList(),
+          );
     final body = theme.textTheme.bodyLarge!.copyWith(
       color: colors.onSurface,
       fontSize: 17,
@@ -313,7 +327,7 @@ class ChatMessageView extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: MarkdownBody(
-              data: hasText ? text : '无可显示的正文',
+              data: hasText ? linked.source : '无可显示的正文',
               fitContent: false,
               // 浏览时只渲染正文，选字放在独立页面，避免与聊天竖滑竞争。
               // 保留回复原文的单换行。Markdown 图片只展示替代文本。
@@ -327,6 +341,12 @@ class ChatMessageView extends StatelessWidget {
               styleSheet: replyStyles,
               bulletBuilder: (bullet) =>
                   _buildListMarker(bullet, replyStyles, textScaler),
+              // 只认本机生成的引用入口，正文里的同名链接照旧不处理。
+              onTapLink: (label, href, title) {
+                final link = businessRefLinkAt(linked, label, href);
+                if (link == null) return;
+                navigator?.openerFor(link.ref.kind)?.call(link.ref);
+              },
             ),
           ),
           if (time != null || actions.isNotEmpty) ...[

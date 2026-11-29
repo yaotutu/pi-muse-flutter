@@ -9,11 +9,13 @@ import '../../network/api.dart';
 import '../../shared/agenda_receipt.dart';
 import '../../shared/workspace_events.dart';
 import 'approval.dart';
+import 'business_ref.dart';
 import 'chat_attachment.dart';
 import 'session.dart';
 import 'visible_text.dart';
 
 export 'approval.dart';
+export 'business_ref.dart';
 export 'session.dart';
 
 part 'chat_message.dart';

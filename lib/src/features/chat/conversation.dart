@@ -35,12 +35,10 @@ class Submission {
   bool reconciling = false;
   bool verifying = false;
 
-  Iterable<ChatMessage> get overlay sync* {
-    yield message;
-    for (final reply in replies.entries) {
-      yield ChatMessage(reply.key, 'assistant', reply.value);
-    }
-  }
+  /// 本机发出的运行里收到的业务引用，按消息 ID 保存。
+  ///
+  /// 事件给出的是一条消息的完整引用，同一条消息以最后一次收到的为准。
+  final businessRefs = <String, List<BusinessRef>>{};
 }
 
 /// 单个会话的本地状态。
@@ -100,6 +98,11 @@ class Conversation {
     liveAgendaReceipts.add(receipt);
   }
 
+  /// 运行过程中收到的业务引用，按消息 ID 保存。
+  ///
+  /// 事件给出的是一条消息的完整引用，同一条消息以最后一次收到的为准。
+  final liveBusinessRefs = <String, List<BusinessRef>>{};
+
   MuseApi? _attachedStreamApi;
   bool stoppingActiveRun = false;
   String? error;
@@ -115,7 +118,10 @@ class Conversation {
     yield* history;
     final pending = submission;
     if (pending != null) {
-      yield* pending.overlay;
+      yield pending.message;
+      for (final reply in pending.replies.entries) {
+        yield _liveReply(reply.key, reply.value, pending.businessRefs);
+      }
       return;
     }
     final liveUser = liveUserMessage;
@@ -127,9 +133,21 @@ class Conversation {
       final savedIds = history.map((message) => message.id).toSet();
       for (final reply in liveReplies.entries) {
         if (!savedIds.contains(reply.key)) {
-          yield ChatMessage(reply.key, 'assistant', reply.value);
+          yield _liveReply(reply.key, reply.value, liveBusinessRefs);
         }
       }
     }
   }
+
+  /// 运行期间的助手回复。服务端确认过的业务引用才绑定到正文位置。
+  ChatMessage _liveReply(
+    String id,
+    String text,
+    Map<String, List<BusinessRef>> refs,
+  ) => ChatMessage(
+    id,
+    'assistant',
+    text,
+    businessRefs: refs[id] ?? const [],
+  );
 }

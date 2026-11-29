@@ -15,6 +15,7 @@ class ChatTranscript extends StatefulWidget {
     required this.footers,
     required this.onQuote,
     this.onOpenAgendaItem,
+    this.businessRefNavigator,
   });
 
   final ChatController chat;
@@ -25,6 +26,9 @@ class ChatTranscript extends StatefulWidget {
 
   /// 打开日程里的某个事项。
   final AgendaItemOpener? onOpenAgendaItem;
+
+  // 业务引用的打开入口。
+  final BusinessRefNavigator? businessRefNavigator;
 
   @override
   State<ChatTranscript> createState() => _ChatTranscriptState();
@@ -187,6 +191,7 @@ class _ChatTranscriptState extends State<ChatTranscript> {
                           message: message,
                           confirmed: confirmed,
                           feedbackState: conversation.feedbackState(message.id),
+                          businessRefNavigator: widget.businessRefNavigator,
                           onQuote: confirmed && conversation.canEditDraft
                               ? () {
                                   if (widget.chat.quoteMessage(

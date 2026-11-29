@@ -297,6 +297,7 @@ class _SessionFlow {
               conversation.liveReplies.isEmpty &&
               pending.replies.isNotEmpty) {
             conversation.liveReplies.addAll(pending.replies);
+            conversation.liveBusinessRefs.addAll(pending.businessRefs);
           }
           if (saved || bindingChanged || binding == null) {
             conversation.submission = null;
@@ -353,6 +354,7 @@ class _SessionFlow {
         if (chat.activeRun(conversation.id) == null &&
             conversation._attachedStreamApi == null) {
           conversation.liveReplies.clear();
+          conversation.liveBusinessRefs.clear();
           conversation.liveUserMessage = null;
           conversation.attachedRunId = null;
           conversation.stoppingActiveRun = false;

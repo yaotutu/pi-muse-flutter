@@ -17,7 +17,7 @@
 | `lib/src/shared/workspace_events.dart` | 连接级通知事件记录，`AgendaController` 按事件名订阅同一条流。 |
 | `lib/src/features/chat/agenda_receipt_card.dart` | 聊天里的事项卡片。 |
 
-`lib/src/features/chat/` 依赖 `lib/src/shared/`，`lib/src/features/agenda/` 不反向依赖聊天模块；聊天只通过 `AgendaController.openItem` 请求打开事项。
+`lib/src/features/chat/` 依赖 `lib/src/shared/`，`lib/src/features/agenda/` 不反向依赖聊天模块。应用层把聊天中的打开请求接到日程详情视图。
 
 ## 接口映射
 
@@ -50,6 +50,8 @@
 ## 导航与深链
 
 「日程」是一级入口；聊天页始终保留在组件树上，切到日程时草稿和阅读位置不丢失。聊天卡片请求打开事项时，工作区切到「日程」并推入事项详情页；带「修改时间」的动作打开时定位到时间设置区。
+
+聊天正文的业务引用由 AG-UI `CUSTOM business_references` 或权威会话历史交付。客户端校验文字与范围一致性，仅将支持的引用渲染为入口。工作区按事项 ID 打开详情并回读最新状态，关闭详情回到当前聊天和原来的阅读位置。事项状态变化、视图读取失败和旧消息均遵循对应的详情及正文回退规则。
 
 ## 响应式布局
 

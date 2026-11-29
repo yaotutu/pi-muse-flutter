@@ -11,6 +11,9 @@ import '../features/workspace-files/workspace_files_page.dart';
 import 'adaptive_layout.dart';
 import 'settings_page.dart';
 
+/// 日程事项引用类型。与服务端聊天契约里的 `kind` 一致。
+const _agendaRefKind = 'agenda_item';
+
 /// 装配已连接的工作区，持有应用级导航与分栏状态。
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({
@@ -78,6 +81,22 @@ class _WorkspacePageState extends State<WorkspacePage> {
     });
     // 回到日程页时重新读取，拿到服务端最新的事项。
     if (destination == WorkspaceDestination.agenda) _agenda.refresh();
+  }
+
+  /// 业务引用的打开入口。按对象类型登记，聊天只渲染登记过的类型。
+  BusinessRefNavigator get _businessRefNavigator =>
+      BusinessRefNavigator({_agendaRefKind: _openAgendaRef});
+
+  /// 打开聊天里的日程事项引用。
+  ///
+  /// 引用只按 ID 打开并读取事项，不触发任何写入；返回后聊天还在原来的阅读位置。
+  void _openAgendaRef(BusinessRef ref) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AgendaItemPage(agenda: _agenda, itemId: ref.id),
+      ),
+    );
   }
 
   void _openConnection(WorkspaceLayout layout) {
@@ -189,6 +208,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       navigationLeading: _chatNavigation(layout),
                       onReconnect: () => _openConnection(layout),
                       onOpenAgendaItem: _agenda.openItem,
+                      businessRefNavigator: _businessRefNavigator,
                     ),
                   ),
                 ),

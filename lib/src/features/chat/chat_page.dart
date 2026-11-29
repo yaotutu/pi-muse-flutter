@@ -16,6 +16,7 @@ class ChatPage extends StatefulWidget {
     this.navigationLeading,
     this.compact = false,
     this.onOpenAgendaItem,
+    this.businessRefNavigator,
   });
 
   final ChatController chat;
@@ -25,6 +26,9 @@ class ChatPage extends StatefulWidget {
 
   /// 打开日程里的某个事项。
   final AgendaItemOpener? onOpenAgendaItem;
+
+  // 业务引用的打开入口。没有登记的类型按普通正文展示。
+  final BusinessRefNavigator? businessRefNavigator;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -259,6 +263,7 @@ class _ChatPageState extends State<ChatPage> {
                         footers: footers,
                         onQuote: _focus.requestFocus,
                         onOpenAgendaItem: widget.onOpenAgendaItem,
+                        businessRefNavigator: widget.businessRefNavigator,
                       ),
                     ),
                     if (_chat.expired)
