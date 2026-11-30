@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/api.dart';
+import '../../shared/operation_feedback.dart';
 import 'subagent_widgets.dart';
 import 'subagents_client.dart';
 import 'subagent_models.dart';
@@ -29,10 +30,12 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
   SubagentMcpSelection? _mcpSelection;
   Object? _error;
   bool _loading = true;
+  int _readVersion = 0;
   bool _savingEnabled = false;
   bool _savingMcp = false;
   bool _savingInstructions = false;
   bool _instructionsDirty = false;
+  int _draftVersion = 0;
   late final TextEditingController _instructionsController;
 
   @override
@@ -48,7 +51,9 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
     super.dispose();
   }
 
-  Future<void> _reload({bool preserveDraft = false}) async {
+  Future<bool> _reload({bool reportError = true}) async {
+    final read = ++_readVersion;
+    final draft = _draftVersion;
     if (_detail == null) {
       setState(() {
         _loading = true;
@@ -60,12 +65,15 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
         _client.getDetail(widget.summary.id),
         _client.getMcpSelection(widget.summary.id),
       ]);
-      if (!mounted) return;
+      if (!mounted || read != _readVersion) return false;
       final detail = results[0] as SubagentDetail;
       final selection = results[1] as SubagentMcpSelection;
-      if (!preserveDraft && detail.userInstructions != null) {
-        _instructionsController.text = detail.userInstructions!.instructions;
-        _instructionsDirty = false;
+      final instructions = detail.userInstructions?.instructions;
+      if (instructions != null) {
+        if (!_instructionsDirty && draft == _draftVersion) {
+          _instructionsController.text = instructions;
+        }
+        _instructionsDirty = _instructionsController.text != instructions;
       }
       setState(() {
         _detail = detail;
@@ -73,8 +81,9 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
         _error = null;
         _loading = false;
       });
+      return true;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || read != _readVersion) return false;
       if (_detail == null) {
         setState(() {
           _error = error;
@@ -82,16 +91,27 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
         });
       } else {
         setState(() => _loading = false);
-        _showMessage(subagentErrorMessage(error));
+        if (reportError) _showMessage(subagentErrorMessage(error));
       }
+      return false;
     }
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showOperationFeedback(context, message);
+  }
+
+  Future<void> _recoverWrite(Object error) async {
+    if (!mounted) return;
+    if (isWriteOutcomeUnknown(error)) {
+      final read = await _reload(reportError: false);
+      _showMessage(
+        read ? '已重新读取 Subagent 设置，请核对当前状态。' : '保存结果未确认，请刷新 Subagent 设置核对。',
+      );
+    } else {
+      _showMessage(subagentErrorMessage(error));
+    }
   }
 
   Future<void> _toggleEnabled(bool enabled) async {
@@ -101,13 +121,18 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
       final updated = await _client.setEnabled(widget.summary.id, enabled);
       if (!mounted) return;
       setState(() {
-        _detail = updated;
+        ++_readVersion;
+        final current = _detail!;
+        _detail = SubagentDetail(
+          summary: updated.summary,
+          prompts: current.prompts,
+          userInstructions: current.userInstructions,
+        );
         _savingEnabled = false;
       });
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _savingEnabled = false);
-      _showMessage(subagentErrorMessage(error));
+      await _recoverWrite(error);
+      if (mounted) setState(() => _savingEnabled = false);
     }
   }
 
@@ -129,13 +154,13 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
       );
       if (!mounted) return;
       setState(() {
+        ++_readVersion;
         _mcpSelection = updated;
         _savingMcp = false;
       });
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _savingMcp = false);
-      _showMessage(subagentErrorMessage(error));
+      await _recoverWrite(error);
+      if (mounted) setState(() => _savingMcp = false);
     }
   }
 
@@ -153,9 +178,11 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
       if (!mounted) return;
       _instructionsController.text = updated.instructions;
       setState(() {
+        ++_readVersion;
+        final latest = _detail!;
         _detail = SubagentDetail(
-          summary: detail.summary,
-          prompts: detail.prompts,
+          summary: latest.summary,
+          prompts: latest.prompts,
           userInstructions: updated,
         );
         _instructionsDirty = false;
@@ -163,9 +190,8 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
       });
       _showMessage('已保存领域指令');
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _savingInstructions = false);
-      _showMessage(subagentErrorMessage(error));
+      await _recoverWrite(error);
+      if (mounted) setState(() => _savingInstructions = false);
     }
   }
 
@@ -178,9 +204,7 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
         title: Text(_detail?.summary.name ?? widget.summary.name),
         actions: [
           IconButton(
-            onPressed: _loading
-                ? null
-                : () => _reload(preserveDraft: _instructionsDirty),
+            onPressed: _loading ? null : () => _reload(),
             tooltip: '刷新详情',
             icon: const Icon(Icons.refresh),
           ),
@@ -401,6 +425,7 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
                   maxLines: 10,
                   maxLength: 20000,
                   onChanged: (_) {
+                    ++_draftVersion;
                     final dirty =
                         _instructionsController.text !=
                         instructions.instructions;

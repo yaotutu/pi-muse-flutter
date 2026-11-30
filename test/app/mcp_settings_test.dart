@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pi_muse_flutter/src/network/api.dart';
+import 'package:pi_muse_flutter/src/features/mcp/mcp_page.dart';
 import 'package:pi_muse_flutter/src/features/appearance/appearance.dart';
 import 'package:pi_muse_flutter/src/features/chat/chat_controller.dart';
 import 'package:pi_muse_flutter/src/app/workspace_page.dart';
@@ -36,14 +39,24 @@ class _FakeMcpApi extends MuseApi {
     },
   };
   final overrides = <String, bool>{};
+  Completer<void>? overrideWrite;
+  bool failOverviewRead = false;
+  bool loseOverrideReply = false;
+  bool losePatchReply = false;
 
   @override
   Future<Json> get(String path, {Map<String, String>? query}) async {
     calls.add(('GET', path, null));
     if (path == '/api/mcp/servers') {
+      if (failOverviewRead) throw const ApiException(503);
       final list = servers.values.toList()
         ..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
       return {'servers': list, 'diagnostics': <Json>[]};
+    }
+    if (path.startsWith('/api/mcp/servers/')) {
+      final server = servers[Uri.decodeComponent(path.split('/').last)];
+      if (server == null) throw const ApiException(404);
+      return {'server': server};
     }
     if (path == '/api/assistant/mcp') {
       final list = servers.values.toList()
@@ -74,13 +87,6 @@ class _FakeMcpApi extends MuseApi {
   @override
   Future<Json> put(String path, Json body) async {
     calls.add(('PUT', path, body));
-    if (path == '/api/assistant/mcp') {
-      final raw = body['overrides'] as Map<String, dynamic>;
-      overrides
-        ..clear()
-        ..addAll(raw.map((k, v) => MapEntry(k, v as bool)));
-      return await get('/api/assistant/mcp');
-    }
     if (path.startsWith('/api/mcp/servers/')) {
       final name = Uri.decodeComponent(path.split('/').last);
       final isStdio = body.containsKey('command');
@@ -114,6 +120,12 @@ class _FakeMcpApi extends MuseApi {
   Future<Json> patch(String path, Json body) async {
     calls.add(('PATCH', path, body));
     final name = Uri.decodeComponent(path.split('/').last);
+    if (path.startsWith('/api/assistant/mcp/')) {
+      await overrideWrite?.future;
+      overrides[name] = body['enabled'] as bool;
+      if (loseOverrideReply) throw const ApiException(408);
+      return await get('/api/assistant/mcp');
+    }
     final current = Map<String, dynamic>.from(servers[name]!);
     if (body.containsKey('enabled')) {
       final enabled = body['enabled'] as bool;
@@ -127,6 +139,7 @@ class _FakeMcpApi extends MuseApi {
       current['timeout'] = body['timeout'];
     }
     servers[name] = current;
+    if (losePatchReply) throw const ApiException(0);
     return {'server': current};
   }
 
@@ -150,6 +163,63 @@ class _FakeMcpApi extends MuseApi {
 
 void main() {
   testWidgets(
+    'MCP toggle preserves another client’s edit after the page loads',
+    (tester) async {
+      final api = _FakeMcpApi();
+      api.servers['search'] = {...api.servers['docs']!, 'name': 'search'};
+      final write = api.overrideWrite = Completer<void>();
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(home: McpPage(api: api)));
+      await tester.pumpAndSettle();
+
+      final switches = find.byType(Switch);
+      await tester.tap(switches.first);
+      await tester.pump();
+      expect(tester.widget<Switch>(switches.last).onChanged, isNull);
+      await tester.tap(switches.last);
+      expect(api.calls.where((call) => call.$1 == 'PATCH'), hasLength(1));
+
+      // Simulate another client editing the untouched service after our read.
+      api.overrides['search'] = false;
+      write.complete();
+      await tester.pumpAndSettle();
+      expect(api.overrides, {'docs': false, 'search': false});
+      expect(tester.widget<Switch>(switches.last).value, isFalse);
+      final patch = api.calls.singleWhere((call) => call.$1 == 'PATCH');
+      expect(patch.$2, '/api/assistant/mcp/docs');
+      expect(patch.$3, {'enabled': false});
+      expect(api.calls.where((call) => call.$1 == 'PUT'), isEmpty);
+    },
+  );
+
+  testWidgets('MCP recovery failure blocks writes until refresh', (
+    tester,
+  ) async {
+    final api = _FakeMcpApi()..loseOverrideReply = true;
+    await tester.pumpWidget(MaterialApp(home: McpPage(api: api)));
+    await tester.pumpAndSettle();
+
+    api.failOverviewRead = true;
+    final toggle = find.byType(Switch);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(api.overrides['docs'], isFalse);
+    expect(tester.widget<Switch>(toggle).onChanged, isNull);
+    expect(find.text('操作结果未确认，暂时无法读取 MCP 服务。'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+
+    api.failOverviewRead = false;
+    await tester.tap(find.byTooltip('刷新状态'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(toggle).onChanged, isNotNull);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(api.calls.where((call) => call.$1 == 'PATCH'), hasLength(1));
+  });
+
+  testWidgets(
     'settings opens MCP page, toggles switches, adds/edits/reconnects/deletes server',
     (tester) async {
       final api = _FakeMcpApi();
@@ -166,6 +236,8 @@ void main() {
           theme: museTheme(MusePalette.indigo.colors(Brightness.light)),
           home: WorkspacePage(
             chat: chat,
+            api: chat.api,
+            events: chat.workspaceEvents,
             appearance: appearance,
             connectionBuilder: (_) => const SizedBox(),
           ),
@@ -191,10 +263,15 @@ void main() {
       expect(find.text('全局启用'), findsNothing);
       expect(find.text('主聊天可用'), findsNothing);
 
-      // Toggle chat switch off and back on
+      // 提交后断线，按权威状态更新开关且只发送一次写请求。
+      api.loseOverrideReply = true;
       await tester.tap(find.text('聊天可用'));
       await tester.pumpAndSettle();
       expect(api.overrides['docs'], isFalse);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(api.calls.where((call) => call.$1 == 'PATCH'), hasLength(1));
+      expect(find.textContaining('已重新读取 MCP 服务'), findsOneWidget);
+      api.loseOverrideReply = false;
       await tester.tap(find.text('聊天可用'));
       await tester.pumpAndSettle();
       expect(api.overrides['docs'], isTrue);
@@ -206,8 +283,16 @@ void main() {
         find.widgetWithText(TextFormField, 'Official docs server'),
         'Updated docs description',
       );
+      api.losePatchReply = true;
       await tester.tap(find.text('保存配置'));
       await tester.pumpAndSettle();
+      expect(find.text('Updated docs description'), findsOneWidget);
+      expect(
+        api.calls.where(
+          (call) => call.$1 == 'PATCH' && call.$2 == '/api/mcp/servers/docs',
+        ),
+        hasLength(1),
+      );
       expect(api.servers['docs']!['description'], 'Updated docs description');
       expect(api.servers['docs']!['headerNames'], ['Authorization']);
 

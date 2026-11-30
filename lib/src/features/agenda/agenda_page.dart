@@ -30,7 +30,6 @@ class _AgendaPageState extends State<AgendaPage> {
   final _search = TextEditingController();
   final _weekScroll = ScrollController();
   final _weekHeaders = <DateTime, GlobalKey>{};
-  String? _opening;
   DateTime? _pendingWeekScroll;
   double _calendarDragStartX = 0;
 
@@ -50,7 +49,6 @@ class _AgendaPageState extends State<AgendaPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_agenda.refresh());
-      _openFocus();
     });
   }
 
@@ -73,7 +71,6 @@ class _AgendaPageState extends State<AgendaPage> {
   void _onChanged() {
     if (!mounted) return;
     setState(() {});
-    _openFocus();
     if (!_agenda.searching && _search.text.isNotEmpty) _search.clear();
     final day = _pendingWeekScroll;
     if (day != null && !_agenda.loading) {
@@ -91,31 +88,6 @@ class _AgendaPageState extends State<AgendaPage> {
         }
       });
     }
-  }
-
-  /// 聊天回执请求打开事项时，打开同一条记录。
-  void _openFocus() {
-    final id = _agenda.focusItemId;
-    if (id == null || id == _opening) return;
-    _opening = id;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final focusTime = _agenda.focusTime;
-      _agenda.clearFocus();
-      Navigator.of(context)
-          .push<void>(
-            MaterialPageRoute(
-              builder: (_) => AgendaItemPage(
-                agenda: _agenda,
-                itemId: id,
-                focusTime: focusTime,
-              ),
-            ),
-          )
-          .then((_) {
-            if (mounted) setState(() => _opening = null);
-          });
-    });
   }
 
   void _openItem(AgendaItem item) {

@@ -250,6 +250,8 @@ class _PiMuseAppState extends State<PiMuseApp> with WidgetsBindingObserver {
           return WorkspacePage(
             key: ObjectKey(chat),
             chat: chat,
+            api: chat.api,
+            events: chat.workspaceEvents,
             appearance: _appearance,
             connectionUsesHttp: _address?.scheme == 'http',
             updates: _updates,

@@ -9,6 +9,7 @@ class McpServerCard extends StatelessWidget {
     required this.server,
     required this.assistantServer,
     required this.busy,
+    required this.needsRefresh,
     required this.onEnable,
     required this.onToggleAssistant,
     required this.onReconnect,
@@ -19,6 +20,9 @@ class McpServerCard extends StatelessWidget {
   final McpServer server;
   final McpAssistantServer? assistantServer;
   final bool busy;
+  final bool needsRefresh;
+
+  bool get _actionsDisabled => busy || needsRefresh;
   final VoidCallback onEnable;
   final ValueChanged<bool> onToggleAssistant;
   final VoidCallback onReconnect;
@@ -187,7 +191,9 @@ class McpServerCard extends StatelessWidget {
                   : '已对聊天关闭，不影响 Subagent 按需开启',
             ),
             value: assistantEnabled,
-            onChanged: (!server.enabled || busy) ? null : onToggleAssistant,
+            onChanged: (!server.enabled || _actionsDisabled)
+                ? null
+                : onToggleAssistant,
           ),
           if (server.tools.isNotEmpty) ...[
             const Divider(height: 1),
@@ -247,23 +253,23 @@ class McpServerCard extends StatelessWidget {
               children: [
                 if (!server.enabled)
                   OutlinedButton.icon(
-                    onPressed: busy ? null : onEnable,
+                    onPressed: _actionsDisabled ? null : onEnable,
                     icon: const Icon(Icons.play_arrow_outlined, size: 18),
                     label: const Text('启用服务'),
                   )
                 else
                   OutlinedButton.icon(
-                    onPressed: busy ? null : onReconnect,
+                    onPressed: _actionsDisabled ? null : onReconnect,
                     icon: const Icon(Icons.refresh, size: 18),
                     label: const Text('重连'),
                   ),
                 OutlinedButton.icon(
-                  onPressed: busy ? null : onEdit,
+                  onPressed: _actionsDisabled ? null : onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   label: const Text('编辑'),
                 ),
                 TextButton.icon(
-                  onPressed: busy ? null : onDelete,
+                  onPressed: _actionsDisabled ? null : onDelete,
                   style: TextButton.styleFrom(foregroundColor: colors.error),
                   icon: const Icon(Icons.delete_outline, size: 18),
                   label: const Text('删除'),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pi_muse_flutter/src/app/adaptive_layout.dart';
 import 'package:pi_muse_flutter/src/network/api.dart';
 import 'package:pi_muse_flutter/src/features/appearance/appearance.dart';
 import 'package:pi_muse_flutter/src/features/appearance/appearance_page.dart';
@@ -199,6 +200,8 @@ void main() {
             home: WorkspacePage(
               key: ObjectKey(chat),
               chat: chat,
+              api: chat.api,
+              events: chat.workspaceEvents,
               appearance: settings,
               connectionBuilder: (_) =>
                   fail('Changing appearance must not reconnect'),
@@ -271,7 +274,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        2,
+        WorkspaceDestination.settings.index,
       );
       await tester.tap(find.text('聊天'));
       await tester.pumpAndSettle();

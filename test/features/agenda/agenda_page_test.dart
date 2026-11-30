@@ -404,6 +404,8 @@ void main() {
       MaterialApp(
         home: WorkspacePage(
           chat: chat,
+          api: chat.api,
+          events: chat.workspaceEvents,
           appearance: appearance,
           connectionBuilder: (_) => const SizedBox(),
         ),
@@ -497,6 +499,8 @@ void main() {
       MaterialApp(
         home: WorkspacePage(
           chat: chat,
+          api: chat.api,
+          events: chat.workspaceEvents,
           appearance: appearance,
           connectionBuilder: (_) => const SizedBox(),
         ),
@@ -515,9 +519,13 @@ void main() {
     // 卡片跳到日程里的同一个事项。
     expect(find.widgetWithText(AppBar, '事项详情'), findsOneWidget);
     expect(find.widgetWithText(TextField, '取快递'), findsOneWidget);
-    // 外壳同时切到日程入口。
-    final bar = find.byType(NavigationBar, skipOffstage: false);
-    expect(tester.widget<NavigationBar>(bar).selectedIndex, 1);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('取快递已经记下了'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
   });
 
   testWidgets(
@@ -601,6 +609,8 @@ void main() {
         theme: museTheme(MusePalette.indigo.colors(Brightness.light)),
         home: WorkspacePage(
           chat: chat,
+          api: chat.api,
+          events: chat.workspaceEvents,
           appearance: appearance,
           connectionBuilder: (_) => const SizedBox(),
         ),
@@ -698,6 +708,8 @@ void main() {
         MaterialApp(
           home: WorkspacePage(
             chat: chat,
+            api: chat.api,
+            events: chat.workspaceEvents,
             appearance: appearance,
             connectionBuilder: (_) => const SizedBox(),
           ),

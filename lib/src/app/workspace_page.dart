@@ -7,8 +7,15 @@ import '../features/chat/chat_controller.dart';
 import '../features/chat/chat_page.dart';
 import '../features/chat/runs/session_schedules_tab.dart';
 import '../features/chat/session_panel.dart';
+import '../features/health/health_client.dart';
+import '../features/health/health_page.dart';
+import '../features/health/health_record_page.dart';
+import '../features/health/health_record_preview.dart';
 import '../features/workspace-files/workspace_files.dart';
 import '../features/workspace-files/workspace_files_page.dart';
+import '../network/api.dart';
+import '../shared/workspace_events.dart';
+import '../features/health/health_store.dart';
 import 'adaptive_layout.dart';
 import 'settings_page.dart';
 
@@ -20,6 +27,8 @@ class WorkspacePage extends StatefulWidget {
   const WorkspacePage({
     super.key,
     required this.chat,
+    required this.api,
+    required this.events,
     required this.appearance,
     required this.connectionBuilder,
     this.connectionUsesHttp = false,
@@ -27,6 +36,8 @@ class WorkspacePage extends StatefulWidget {
   });
 
   final ChatController chat;
+  final MuseApi api;
+  final Stream<WorkspaceEvent> events;
   final AppearanceSettings appearance;
   final WidgetBuilder connectionBuilder;
   final bool connectionUsesHttp;
@@ -39,38 +50,21 @@ class WorkspacePage extends StatefulWidget {
 class _WorkspacePageState extends State<WorkspacePage> {
   final _contentKey = GlobalKey();
   late final AgendaController _agenda = AgendaController(
-    client: AgendaClient(widget.chat.api),
-    events: widget.chat.workspaceEvents,
+    client: AgendaClient(widget.api),
+    events: widget.events,
   );
   var _destination = WorkspaceDestination.chat;
   bool _agendaBuilt = false;
+  bool _healthBuilt = false;
+  late final _health = HealthStore(HealthClient(widget.api), widget.events);
   bool _sidebarPinned = true;
   SettingsSection _settingsSection = SettingsSection.appearance;
 
   @override
-  void initState() {
-    super.initState();
-    _agenda.addListener(_onAgendaChanged);
-  }
-
-  @override
   void dispose() {
-    _agenda.removeListener(_onAgendaChanged);
     _agenda.dispose();
+    _health.dispose();
     super.dispose();
-  }
-
-  /// 聊天里的事项卡片要求打开事项时，切到日程页。
-  void _onAgendaChanged() {
-    if (!mounted) return;
-    if (_agenda.focusItemId == null ||
-        _destination == WorkspaceDestination.agenda) {
-      return;
-    }
-    setState(() {
-      _destination = WorkspaceDestination.agenda;
-      _agendaBuilt = true;
-    });
   }
 
   void _selectDestination(WorkspaceDestination destination) {
@@ -81,27 +75,47 @@ class _WorkspacePageState extends State<WorkspacePage> {
     setState(() {
       _destination = destination;
       if (destination == WorkspaceDestination.agenda) _agendaBuilt = true;
+      if (destination == WorkspaceDestination.health) _healthBuilt = true;
     });
     // 首次进入由日程页加载，返回时回读当前范围。
     if (returningToAgenda) _agenda.refresh();
   }
 
   /// 业务引用的打开入口。按对象类型登记，聊天只渲染登记过的类型。
-  BusinessRefNavigator get _businessRefNavigator =>
-      BusinessRefNavigator({_agendaRefKind: _openAgendaRef});
+  BusinessRefNavigator get _businessRefNavigator => BusinessRefNavigator({
+    _agendaRefKind: _openAgendaRef,
+    'health_record': _openHealthRef,
+  });
 
-  /// 在聊天上方按 ID 预览，只在用户选择查看详情时打开事项页。
-  Future<void> _openAgendaRef(BusinessRef ref) async {
+  Future<void> _openPreview(
+    Future<bool?> Function() preview,
+    WidgetBuilder details,
+  ) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final openDetails = await showAgendaItemPreview(
+    if (await preview() != true || !mounted) return;
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: details));
+  }
+
+  Future<void> _openHealthRef(BusinessRef ref) => _openPreview(
+    () => showHealthRecordPreview(
       context,
-      agenda: _agenda,
-      itemId: ref.id,
-    );
-    if (!mounted || openDetails != true) return;
-    await Navigator.of(context).push<void>(
+      client: _health.client,
+      recordId: ref.id,
+    ),
+    (_) => HealthRecordPage(store: _health, id: ref.id),
+  );
+
+  Future<void> _openAgendaRef(BusinessRef ref) => _openPreview(
+    () => showAgendaItemPreview(context, agenda: _agenda, itemId: ref.id),
+    (_) => AgendaItemPage(agenda: _agenda, itemId: ref.id),
+  );
+
+  void _openAgendaReceipt(String id, bool focusTime) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => AgendaItemPage(agenda: _agenda, itemId: ref.id),
+        builder: (_) =>
+            AgendaItemPage(agenda: _agenda, itemId: id, focusTime: focusTime),
       ),
     );
   }
@@ -115,8 +129,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
       });
       return;
     }
-    Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
   }
 
   Widget _sessionPanel(BuildContext context, {bool inDrawer = false}) {
@@ -129,7 +144,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) =>
-                WorkspaceFilesPage(files: WorkspaceFiles(widget.chat.api)),
+                WorkspaceFilesPage(files: WorkspaceFiles(widget.api)),
           ),
         );
       },
@@ -202,8 +217,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
         body: KeyedSubtree(
           key: _contentKey,
           child: AppBarTheme(
-            data: AppBarTheme.of(context)
-                .copyWith(toolbarHeight: layout.toolbarHeight),
+            data: AppBarTheme.of(
+              context,
+            ).copyWith(toolbarHeight: layout.toolbarHeight),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -217,7 +233,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       compact: keyboardVisible,
                       navigationLeading: _chatNavigation(layout),
                       onReconnect: () => _openConnection(layout),
-                      onOpenAgendaItem: _agenda.openItem,
+                      onOpenAgendaItem: _openAgendaReceipt,
                       businessRefNavigator: _businessRefNavigator,
                     ),
                   ),
@@ -238,6 +254,17 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       ),
                     ),
                   ),
+                if (_healthBuilt)
+                  Offstage(
+                    offstage: _destination != WorkspaceDestination.health,
+                    child: TickerMode(
+                      enabled: _destination == WorkspaceDestination.health,
+                      child: HealthPage(
+                        store: _health,
+                        active: _destination == WorkspaceDestination.health,
+                      ),
+                    ),
+                  ),
                 if (_destination == WorkspaceDestination.settings)
                   ListenableBuilder(
                     listenable: widget.chat,
@@ -246,7 +273,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       selected: _settingsSection,
                       onSelected: (section) =>
                           setState(() => _settingsSection = section),
-                      api: widget.chat.api,
+                      api: widget.api,
                       connectionExpired: widget.chat.expired,
                       connectionUsesHttp: widget.connectionUsesHttp,
                       connectionBuilder: widget.connectionBuilder,

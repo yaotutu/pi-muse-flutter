@@ -90,6 +90,10 @@ class _Transport implements MuseApi {
   }
 
   @override
+  Future<void> deleteNoContent(String path) async =>
+      throw UnsupportedError(path);
+
+  @override
   Future<Json> put(String path, Json body) async {
     feedbackWrites.add((path, body));
     return feedbackWrite == null
@@ -162,6 +166,7 @@ SseFrame _status(Json submitted, int revision, String status) => SseFrame(
     'instanceId': 'test-instance',
     'sessionId': submitted['sessionId'],
     'runId': submitted['runId'],
+    if (submitted.containsKey('source')) 'source': submitted['source'],
     'revision': revision,
     'status': status,
   },
@@ -225,6 +230,93 @@ void main() {
     );
     await api.runStream.close();
     await sending;
+  });
+
+  test('live agenda receipts are scoped to the history binding', () async {
+    final api = _Transport();
+    final events = _Transport();
+    final attached = StreamController<SseFrame>();
+    events.reattachStreams['external'] = attached.stream;
+    final chat = ChatController(api, () => events)..start();
+    addTearDown(chat.dispose);
+    addTearDown(() => unawaited(attached.close()));
+    events.stream.add(_ready);
+    await _tick();
+    final conversation = chat.active;
+    expect(conversation.binding, '$mainSession-history');
+    events.stream.add(
+      _status(
+        {'sessionId': mainSession, 'runId': 'external', 'source': 'chat'},
+        1,
+        'running',
+      ),
+    );
+    attached.add(
+      const SseFrame(
+        data: {
+          'type': 'CUSTOM',
+          'name': 'agenda_receipt',
+          'value': {
+            'id': 'receipt-1',
+            'itemId': 'item-1',
+            'title': 'Old history receipt',
+            'kind': 'todo',
+          },
+        },
+      ),
+    );
+    await _tick();
+    expect(conversation.liveAgendaReceipts.single.id, 'receipt-1');
+    await chat.refresh(conversation);
+    expect(conversation.liveAgendaReceipts.single.id, 'receipt-1');
+
+    api.bindings[mainSession] = 'replacement-history';
+    await chat.refresh(conversation);
+    expect(conversation.binding, 'replacement-history');
+    expect(conversation.liveAgendaReceipts, isEmpty);
+  });
+
+  test('a late missed run cannot write into replacement history', () async {
+    final api = _Transport();
+    final first = _Transport();
+    final second = _Transport();
+    final notifications = [first, second].iterator;
+    final chat = ChatController(api, () {
+      notifications.moveNext();
+      return notifications.current;
+    })..start();
+    addTearDown(chat.dispose);
+    final terminal = Completer<Json>();
+    final reading = Completer<void>();
+    api.readRunStatus = (query) {
+      expect(query, {'sessionId': mainSession, 'runId': 'external'});
+      reading.complete();
+      return terminal.future;
+    };
+    final run = {'sessionId': mainSession, 'runId': 'external'};
+    first.stream.add(_ready);
+    first.stream.add(_status(run, 1, 'running'));
+    await _tick();
+    final conversation = chat.active;
+    expect(conversation.binding, '$mainSession-history');
+    expect(chat.executionRuns(mainSession).single['runId'], 'external');
+
+    chat.reconnect();
+    second.stream.add(_ready);
+    await reading.future;
+    api.bindings[mainSession] = 'replacement-history';
+    await chat.refresh(conversation);
+    expect(conversation.binding, 'replacement-history');
+    expect(chat.executionRuns(mainSession), isEmpty);
+
+    terminal.complete({
+      'instanceId': 'test-instance',
+      'status': _status(run, 2, 'succeeded').data,
+    });
+    await _tick();
+    expect(chat.executionRuns(mainSession), isEmpty);
+    expect(conversation.runsById, isEmpty);
+    expect(conversation.lastRun, isNull);
   });
 
   test(

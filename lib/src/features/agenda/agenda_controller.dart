@@ -27,7 +27,7 @@ class AgendaController extends ChangeNotifier {
   late final StreamSubscription<WorkspaceEvent> _subscription;
 
   bool _disposed = false;
-  bool _running = false;
+  Completer<void>? _refreshing;
   bool _dirty = false;
 
   AgendaScope _scope = AgendaScope.unfinished;
@@ -76,23 +76,18 @@ class AgendaController extends ChangeNotifier {
   /// 服务端通知引起的失效次数。详情页据此回读权威状态。
   int invalidationCount = 0;
 
-  /// 需要打开的事项 ID。聊天里的事项卡片用它跳到同一个事项。
-  String? focusItemId;
-
-  /// 打开事项时是否直接定位到时间设置。
-  bool focusTime = false;
-
   /// 服务端实例的时区。
   String? get instanceZone => _client.instanceZone;
 
   /// 读取可见日期范围或跨日期列表。日历标记与日期列表共享同一响应。
   Future<void> refresh() async {
     if (_disposed) return;
-    if (_running) {
+    if (_refreshing case final pending?) {
       _dirty = true;
-      return;
+      return pending.future;
     }
-    _running = true;
+    final refresh = Completer<void>();
+    _refreshing = refresh;
     loading = true;
     _notify();
     try {
@@ -118,7 +113,8 @@ class AgendaController extends ChangeNotifier {
         if (!_dirty && request == _request) break;
       }
     } finally {
-      _running = false;
+      _refreshing = null;
+      refresh.complete();
       loading = false;
       _notify();
     }
@@ -287,24 +283,6 @@ class AgendaController extends ChangeNotifier {
   Future<AgendaItem?> deleteReminder(String itemId, String reminderId) =>
       _write(() => _client.deleteReminder(itemId, reminderId));
 
-  /// 请求打开某个事项。
-  ///
-  /// [focusTime] 为真时打开后直接定位到时间设置。
-  void openItem(String id, [bool focusTime = false]) {
-    if (_disposed) return;
-    focusItemId = id;
-    this.focusTime = focusTime;
-    _notify();
-  }
-
-  /// 清除打开请求。
-  void clearFocus() {
-    if (_disposed || focusItemId == null) return;
-    focusItemId = null;
-    focusTime = false;
-    _notify();
-  }
-
   /// 执行写操作。
   ///
   /// 结果不确定时不重发写请求，改为回读权威状态并提示用户核对。
@@ -328,9 +306,13 @@ class AgendaController extends ChangeNotifier {
       return item;
     } catch (failure) {
       if (_disposed) return onFailure;
-      if (isAmbiguousAgendaFailure(failure)) {
-        notice = '操作结果未确认，已刷新最新状态，请核对后再操作';
+      if (isWriteOutcomeUnknown(failure)) {
         await refresh();
+        if (_disposed) return onFailure;
+        notice = error == null
+            ? '操作结果未确认，已刷新最新状态，请核对后再操作'
+            : '操作结果未确认，无法读取最新状态，请稍后刷新核对';
+        _notify();
       } else {
         notice = agendaErrorMessage(failure);
         _notify();

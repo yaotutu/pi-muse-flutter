@@ -175,11 +175,9 @@ class McpOverview {
     required this.servers,
     required this.diagnostics,
     required this.assistantServers,
-    required this.assistantOverrides,
   });
 
   final List<McpServer> servers;
   final List<McpDiagnostic> diagnostics;
   final Map<String, McpAssistantServer> assistantServers;
-  final Map<String, bool> assistantOverrides;
 }

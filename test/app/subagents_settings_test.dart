@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pi_muse_flutter/src/network/api.dart';
+import 'package:pi_muse_flutter/src/features/subagents/subagents_page.dart';
 import 'package:pi_muse_flutter/src/features/appearance/appearance.dart';
 import 'package:pi_muse_flutter/src/features/chat/chat_controller.dart';
 import 'package:pi_muse_flutter/src/app/workspace_page.dart';
@@ -8,12 +11,18 @@ import 'package:pi_muse_flutter/src/app/workspace_page.dart';
 class _FakeSubagentsApi extends MuseApi {
   _FakeSubagentsApi() : super(Uri.parse('http://127.0.0.1'));
 
+  Completer<void>? nextListRead;
+  Completer<void>? nextDetailRead;
   bool smsEnabled = false;
   bool habitsEnabled = true;
   String smsInstructions = 'Important verification codes only';
   final smsMcp = <String>[];
   String? savedSmsInstructions;
   List<String>? savedSmsMcp;
+  int instructionWrites = 0;
+  int smsEnabledWrites = 0;
+  bool loseSmsEnableReply = false;
+  bool commitInstructions = true;
 
   Json _smsSummary() => {
     'id': 'sms',
@@ -81,12 +90,16 @@ class _FakeSubagentsApi extends MuseApi {
   @override
   Future<Json> get(String path, {Map<String, String>? query}) async {
     if (path == '/api/subagents') {
-      return {
+      final snapshot = {
         'subagents': [_smsSummary(), _habitsSummary()],
       };
+      final read = nextListRead;
+      nextListRead = null;
+      await read?.future;
+      return snapshot;
     }
     if (path == '/api/subagents/sms') {
-      return {
+      final snapshot = {
         ..._smsSummary(),
         'prompts': [
           {
@@ -109,6 +122,10 @@ class _FakeSubagentsApi extends MuseApi {
           'unconsolidatedFeedbackCount': 0,
         },
       };
+      final read = nextDetailRead;
+      nextDetailRead = null;
+      await read?.future;
+      return snapshot;
     }
     if (path == '/api/subagents/habits') {
       return {
@@ -169,6 +186,8 @@ class _FakeSubagentsApi extends MuseApi {
       return await get('/api/subagents/sms/mcp');
     }
     if (path == '/api/information/preferences') {
+      instructionWrites++;
+      if (!commitInstructions) throw const ApiException(0);
       smsInstructions = body['instructions'] as String;
       savedSmsInstructions = smsInstructions;
       return {
@@ -186,7 +205,9 @@ class _FakeSubagentsApi extends MuseApi {
   @override
   Future<Json> patch(String path, Json body) async {
     if (path == '/api/subagents/sms') {
+      smsEnabledWrites++;
       smsEnabled = body['enabled'] == true;
+      if (loseSmsEnableReply) throw const ApiException(408);
       return await get('/api/subagents/sms');
     }
     if (path == '/api/subagents/habits') {
@@ -198,6 +219,92 @@ class _FakeSubagentsApi extends MuseApi {
 }
 
 void main() {
+  testWidgets('late list GET cannot undo a successful PATCH', (tester) async {
+    final api = _FakeSubagentsApi();
+    await tester.pumpWidget(MaterialApp(home: SubagentsPage(api: api)));
+    await tester.pumpAndSettle();
+    final read = api.nextListRead = Completer<void>();
+    await tester.tap(find.byTooltip('刷新列表'));
+    await tester.pump();
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    read.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+  });
+
+  testWidgets('late detail GET cannot undo a successful PATCH', (tester) async {
+    final api = _FakeSubagentsApi();
+    await tester.pumpWidget(MaterialApp(home: SubagentsPage(api: api)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('短信助手'));
+    await tester.pumpAndSettle();
+    final read = api.nextDetailRead = Completer<void>();
+    await tester.tap(find.byTooltip('刷新详情'));
+    await tester.pump();
+    await tester.tap(find.byType(SwitchListTile).first);
+    await tester.pumpAndSettle();
+    read.complete();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
+      isTrue,
+    );
+  });
+
+  testWidgets('detail refresh preserves edits made during its GET', (
+    tester,
+  ) async {
+    final api = _FakeSubagentsApi();
+    await tester.pumpWidget(MaterialApp(home: SubagentsPage(api: api)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('短信助手'));
+    await tester.pumpAndSettle();
+    api.smsInstructions = 'Updated on the server';
+    final read = api.nextDetailRead = Completer<void>();
+    await tester.tap(find.byTooltip('刷新详情'));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('保存指令'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.enterText(find.byType(TextField), 'New local draft');
+    read.complete();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'New local draft',
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '保存指令'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('superseded recovery reports one terminal message', (
+    tester,
+  ) async {
+    final api = _FakeSubagentsApi()..loseSmsEnableReply = true;
+    await tester.pumpWidget(MaterialApp(home: SubagentsPage(api: api)));
+    await tester.pumpAndSettle();
+    final read = api.nextListRead = Completer<void>();
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('刷新列表'));
+    await tester.pumpAndSettle();
+    read.completeError(const ApiException(503));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('操作结果未确认，请刷新 Subagent 列表核对。'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(api.smsEnabledWrites, 1);
+  });
+
   testWidgets(
     'settings opens subagents, edits sms instructions and toggles MCP, habits stays readonly',
     (tester) async {
@@ -215,6 +322,8 @@ void main() {
           theme: museTheme(MusePalette.indigo.colors(Brightness.light)),
           home: WorkspacePage(
             chat: chat,
+            api: chat.api,
+            events: chat.workspaceEvents,
             appearance: appearance,
             connectionBuilder: (_) => const SizedBox(),
           ),
@@ -231,9 +340,13 @@ void main() {
 
       // Toggle sms switch directly on list card
       expect(api.smsEnabled, isFalse);
+      api.loseSmsEnableReply = true;
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       expect(api.smsEnabled, isTrue);
+      expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+      expect(api.smsEnabledWrites, 1);
+      expect(find.textContaining('已重新读取 Subagent 列表'), findsOneWidget);
 
       // Open sms detail
       await tester.tap(find.text('短信助手'));
@@ -256,6 +369,18 @@ void main() {
       await tester.tap(find.text('保存指令'));
       await tester.pumpAndSettle();
       expect(api.savedSmsInstructions, 'Updated SMS alert rules');
+      api.commitInstructions = false;
+      await tester.enterText(
+        find.byType(TextField),
+        'Retain the unsaved draft',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存指令'));
+      await tester.pumpAndSettle();
+      expect(find.text('Retain the unsaved draft'), findsOneWidget);
+      expect(api.smsInstructions, 'Updated SMS alert rules');
+      expect(api.instructionWrites, 2);
+      expect(find.textContaining('已重新读取 Subagent 设置'), findsOneWidget);
 
       // Expand builtin tools & prompts
       await tester.scrollUntilVisible(

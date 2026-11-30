@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/api.dart';
+import '../../shared/operation_feedback.dart';
 import 'mcp_client.dart';
 import 'mcp_models.dart';
 import 'mcp_server_card.dart';
@@ -24,7 +25,10 @@ class _McpPageState extends State<McpPage> {
   McpOverview? _overview;
   Object? _loadError;
   bool _loading = true;
-  final Set<String> _pending = {};
+  int _readVersion = 0;
+  bool _actionPending = false;
+  // 整表覆盖必须基于上一次写入之后读取的状态。
+  bool _needsRefresh = false;
 
   @override
   void initState() {
@@ -32,7 +36,12 @@ class _McpPageState extends State<McpPage> {
     _reload();
   }
 
-  Future<void> _reload({bool showSpinner = true}) async {
+  Future<bool> _reload({
+    bool showSpinner = true,
+    bool reportError = true,
+  }) async {
+    if (!mounted) return false;
+    final read = ++_readVersion;
     if (showSpinner && _overview == null) {
       setState(() {
         _loading = true;
@@ -41,14 +50,16 @@ class _McpPageState extends State<McpPage> {
     }
     try {
       final data = await _client.loadOverview();
-      if (!mounted) return;
+      if (!mounted || read != _readVersion) return false;
       setState(() {
         _overview = data;
+        _needsRefresh = false;
         _loadError = null;
         _loading = false;
       });
+      return true;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || read != _readVersion) return false;
       if (_overview == null) {
         setState(() {
           _loadError = error;
@@ -56,58 +67,64 @@ class _McpPageState extends State<McpPage> {
         });
       } else {
         setState(() => _loading = false);
-        _showMessage(mcpErrorMessage(error));
+        if (reportError) _showMessage(mcpErrorMessage(error));
       }
+      return false;
     }
+  }
+
+  void _refresh() {
+    if (!_actionPending) _reload(showSpinner: false);
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showOperationFeedback(context, message);
   }
 
   Future<void> _runServerAction(
-    String name,
     Future<void> Function() action, {
-    String? successMessage,
+    required String successMessage,
   }) async {
-    if (_pending.contains(name)) return;
-    setState(() => _pending.add(name));
+    if (_actionPending || _needsRefresh) return;
+    setState(() => _actionPending = true);
     try {
       await action();
-      await _reload(showSpinner: false);
-      if (successMessage != null) _showMessage(successMessage);
+      final read = await _reload(showSpinner: false, reportError: false);
+      if (!mounted) return;
+      _needsRefresh = !read;
+      if (!read) {
+        _showMessage('操作已完成，暂时无法刷新 MCP 服务。');
+      } else {
+        _showMessage(successMessage);
+      }
     } catch (error) {
-      _showMessage(mcpErrorMessage(error));
+      if (isWriteOutcomeUnknown(error)) {
+        final read = await _reload(showSpinner: false, reportError: false);
+        if (!mounted) return;
+        _needsRefresh = !read;
+        _showMessage(read ? '已重新读取 MCP 服务，请核对当前状态。' : '操作结果未确认，暂时无法读取 MCP 服务。');
+      } else {
+        _showMessage(mcpErrorMessage(error));
+      }
     } finally {
       if (mounted) {
-        setState(() => _pending.remove(name));
+        setState(() => _actionPending = false);
       }
     }
   }
 
   Future<void> _enableServer(McpServer server) => _runServerAction(
-    server.name,
     () => _client.patchServer(server.name, enabled: true),
     successMessage: '已启用 ${server.name}',
   );
 
   Future<void> _toggleAssistantEnabled(McpServer server, bool enabled) {
-    final overview = _overview;
-    if (overview == null) return Future.value();
-    final nextOverrides = Map<String, bool>.from(overview.assistantOverrides);
-    for (final existing in overview.servers) {
-      nextOverrides.putIfAbsent(
-        existing.name,
-        () => overview.assistantServers[existing.name]?.enabled ?? true,
-      );
-    }
-    nextOverrides[server.name] = enabled;
     return _runServerAction(
-      server.name,
-      () => _client.updateAssistantOverrides(nextOverrides),
+      () => _client.setAssistantServerEnabled(server.name, enabled),
+      successMessage: enabled
+          ? '已为聊天启用 ${server.name}'
+          : '已为聊天停用 ${server.name}',
     );
   }
 
@@ -131,20 +148,21 @@ class _McpPageState extends State<McpPage> {
     );
     if (confirmed != true || !mounted) return;
     await _runServerAction(
-      server.name,
       () => _client.deleteServer(server.name),
       successMessage: '已删除 ${server.name}',
     );
   }
 
   Future<void> _openEditor([McpServer? existing]) async {
-    final changed = await Navigator.of(context).push<bool>(
+    if (_actionPending) return;
+    final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) =>
             McpServerEditorPage(client: _client, existing: existing),
       ),
     );
-    if (changed == true && mounted) {
+    if (mounted && !_actionPending) {
+      if (saved == true) setState(() => _needsRefresh = true);
       await _reload(showSpinner: false);
     }
   }
@@ -158,12 +176,12 @@ class _McpPageState extends State<McpPage> {
         title: const Text('MCP 服务'),
         actions: [
           IconButton(
-            onPressed: _loading ? null : () => _reload(showSpinner: false),
+            onPressed: _loading || _actionPending ? null : _refresh,
             tooltip: '刷新状态',
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
-            onPressed: () => _openEditor(),
+            onPressed: _actionPending ? null : () => _openEditor(),
             tooltip: '添加 MCP 服务',
             icon: const Icon(Icons.add),
           ),
@@ -281,7 +299,7 @@ class _McpPageState extends State<McpPage> {
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: () => _openEditor(),
+                    onPressed: _actionPending ? null : () => _openEditor(),
                     icon: const Icon(Icons.add),
                     label: const Text('添加 MCP 服务'),
                   ),
@@ -294,12 +312,12 @@ class _McpPageState extends State<McpPage> {
             McpServerCard(
               server: server,
               assistantServer: overview.assistantServers[server.name],
-              busy: _pending.contains(server.name),
+              busy: _actionPending,
+              needsRefresh: _needsRefresh,
               onEnable: () => _enableServer(server),
               onToggleAssistant: (value) =>
                   _toggleAssistantEnabled(server, value),
               onReconnect: () => _runServerAction(
-                server.name,
                 () => _client.reconnectServer(server.name),
                 successMessage: '已触发重连 ${server.name}',
               ),

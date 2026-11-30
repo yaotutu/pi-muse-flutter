@@ -59,7 +59,10 @@ void main() {
       ).colorScheme;
       expect(style.p!.height, 1.65);
       expect(style.blockSpacing, 12);
-      expect(style.strong!.color, colors.primary);
+      expect(style.strong!.color, isNull);
+      expect(style.strong!.fontWeight, FontWeight.w600);
+      expect(style.a!.color, colors.onSurface);
+      expect(style.a!.decoration, TextDecoration.none);
       expect(style.code!.backgroundColor, colors.surfaceContainerLow);
       expect(
         (style.blockquoteDecoration! as BoxDecoration).border,
@@ -71,6 +74,120 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('only usable business references look and act like links', (
+    tester,
+  ) async {
+    const source =
+        '## 普通标题\n\n1. **粗体**、`行内代码`、[网页标签](https://example.com)、'
+        '<https://example.org>、失效引用、缺少入口、有效锚点';
+    BusinessRef reference(String label, String kind, {int shift = 0}) {
+      final start = source.indexOf(label) + shift;
+      return BusinessRef(
+        kind: kind,
+        id: label,
+        text: label,
+        start: start,
+        end: start + label.length,
+      );
+    }
+
+    final theme = museTheme(MusePalette.indigo.colors(Brightness.light));
+    final opened = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ChatMessageView(
+              message: ChatMessage(
+                'reply',
+                'assistant',
+                source,
+                businessRefs: [
+                  reference('失效引用', 'agenda', shift: 1),
+                  reference('缺少入口', 'health'),
+                  reference('有效锚点', 'agenda'),
+                ],
+              ),
+              businessRefNavigator: BusinessRefNavigator({
+                'agenda': (ref) {
+                  opened.add(ref.id);
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => const AlertDialog(title: Text('轻量预览')),
+                  );
+                },
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    final spans = <TextSpan>[];
+    final paragraphs = tester.renderObjectList<RenderParagraph>(
+      find.descendant(
+        of: find.byType(MarkdownBody),
+        matching: find.byType(flutter.RichText),
+      ),
+    );
+    for (final paragraph in paragraphs) {
+      paragraph.text.visitChildren((span) {
+        if (span is TextSpan) spans.add(span);
+        return true;
+      });
+    }
+    for (final label in [
+      '普通标题',
+      '粗体',
+      '行内代码',
+      '网页标签',
+      'https://example.org',
+      '失效引用',
+      '缺少入口',
+    ]) {
+      final matching = spans.where(
+        (span) => span.text?.contains(label) ?? false,
+      );
+      expect(matching, isNotEmpty, reason: label);
+      for (final span in matching) {
+        expect(span.recognizer, isNull, reason: label);
+        expect(
+          span.style?.color,
+          isNot(theme.colorScheme.primary),
+          reason: label,
+        );
+        expect(
+          span.style?.decoration,
+          isNot(TextDecoration.underline),
+          reason: label,
+        );
+      }
+    }
+    final anchor = spans.singleWhere((span) => span.text == '有效锚点');
+    expect(anchor.style?.color, theme.colorScheme.primary);
+    expect(anchor.style?.decoration, TextDecoration.underline);
+    expect(
+      tester.semantics
+          .simulatedAccessibilityTraversal()
+          .where((node) => node.getSemanticsData().flagsCollection.isLink)
+          .map((node) => node.label),
+      ['有效锚点'],
+    );
+    final paragraph = paragraphs.singleWhere(
+      (paragraph) => paragraph.text.toPlainText().contains('有效锚点'),
+    );
+    final offset = paragraph.text.toPlainText().indexOf('有效锚点');
+    final box = paragraph
+        .getBoxesForSelection(
+          TextSelection(baseOffset: offset, extentOffset: offset + 1),
+        )
+        .first;
+    await tester.tapAt(paragraph.localToGlobal(box.toRect().center));
+    await tester.pumpAndSettle();
+    expect(opened, ['有效锚点']);
+    expect(find.text('轻量预览'), findsOneWidget);
+  });
 
   testWidgets('assistant line breaks survive rendering beside bold text', (
     tester,

@@ -22,7 +22,13 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 界面
 
-应用按 Material 3 Expressive 的导航、颜色和主要操作布局设计。手机竖屏使用底栏，宽窗使用左侧导航轨，空间充足时展开会话、日程和设置的分栏。「设置 → 外观」可跟随 Android 壁纸主题或选用固定配色，并单独设置浅色或深色模式。
+应用按 Material 3 Expressive 的导航、颜色和主要操作布局设计。竖屏和窄窗使用底栏，宽横屏使用左侧导航轨，空间充足时展开会话、日程和设置的分栏。「设置 → 外观」可跟随 Android 壁纸主题或选用固定配色，并单独设置浅色或深色模式。
+
+### 健康
+
+从工作区底栏或宽屏导航轨打开「健康」。点「健康档案」查看或修改出生日期、身高与备注；点「新增记录」选择身体、饮食、运动、睡眠、饮水、用药、症状或慢性状况，填写标题、发生时间和所需字段。列表显示已记录的关键数值，可按类别与 UTC 日期范围筛选。宽屏上，选中记录后可在列表旁查看详情。详情右上角可编辑，更多菜单中可发起删除，删除前需要确认。症状可关联一条饮食或运动记录；点击聊天中的健康记录引用会先弹出预览，点「查看详情」打开同一条记录的完整页面。
+
+此功能需要支持健康 API 的服务端，档案和记录保存在服务端。客户端按设备时区显示发生时间，不提供诊断、趋势分析或梦境记录。
 
 ### 日程
 
@@ -74,7 +80,13 @@ The [Pi Muse user manual](https://github.com/yaotutu/pi-muse/blob/main/docs/manu
 
 ### Interface
 
-The app follows Material 3 Expressive guidance for navigation, color, and primary actions. Phone portrait uses a bottom bar, wider windows use a left rail, and expanded windows show side-by-side panes for chat, agenda, and settings. Open **设置 → 外观** (Settings → Appearance) to follow Android wallpaper colors or choose a fixed palette, with a separate light or dark mode preference.
+The app follows Material 3 Expressive guidance for navigation, color, and primary actions. Portrait and narrow windows use a bottom bar, wide landscape windows use a left rail, and expanded windows show side-by-side panes for chat, agenda, and settings. Open **设置 → 外观** (Settings → Appearance) to follow Android wallpaper colors or choose a fixed palette, with a separate light or dark mode preference.
+
+### Health
+
+Open 健康 (Health) from the workspace navigation to view or edit your profile and log body measurements, meals, exercise, sleep, water, medication, symptoms, or chronic conditions. The list shows key values and supports category and UTC date range filters. On wide screens, select a record to read its details alongside the list. Use Edit in the detail header or Delete in the overflow menu. Deletion requires confirmation. A symptom can link to a meal or exercise record. Tap a health record reference in chat to preview it, then choose View details to open the full record.
+
+This feature requires a server with the Health API. The server stores the profile and records; the app shows timestamps in the device time zone. It does not provide diagnoses, trend analysis, or dream tracking.
 
 ### Agenda
 

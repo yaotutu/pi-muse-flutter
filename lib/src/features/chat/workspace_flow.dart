@@ -26,6 +26,9 @@ class _WorkspaceFlow {
   /// 运行版本号，用于丢弃过期事件。
   final _runRevisions = <(String, String), int>{};
 
+  /// 等待补读的运行请求。会话历史变更时撤销对应请求。
+  final _missedRunReads = <(String, String), Object>{};
+
   /// 各会话最后一次结束的运行。
   final _lastRuns = <String, Json>{};
 
@@ -322,15 +325,20 @@ class _WorkspaceFlow {
   }
 
   Future<void> _readMissedRun((String, String) key, int snapshot) async {
+    final request = Object();
+    _missedRunReads[key] = request;
+    bool isCurrent() =>
+        !chat._disposed &&
+        chat.synchronized &&
+        snapshot == _snapshot &&
+        _missedRunReads[key] == request;
     try {
       final response = await chat.api.get(
         '/api/runs/status',
         query: {'sessionId': key.$1, 'runId': key.$2},
       );
       final run = response['status'] as Json;
-      if (chat._disposed ||
-          !chat.synchronized ||
-          snapshot != _snapshot ||
+      if (!isCurrent() ||
           response['instanceId'] != _instanceId ||
           run['sessionId'] != key.$1 ||
           run['runId'] != key.$2 ||
@@ -341,9 +349,11 @@ class _WorkspaceFlow {
       recordRun(run);
       chat._changed();
     } catch (error) {
-      if (snapshot != _snapshot || !chat.synchronized) return;
+      if (!isCurrent()) return;
       chat._checkAuth(error);
       if (chat.expired) chat._changed();
+    } finally {
+      if (_missedRunReads[key] == request) _missedRunReads.remove(key);
     }
   }
 
@@ -506,6 +516,7 @@ class _WorkspaceFlow {
 
   /// 会话被删除后清理运行与审批记录。
   void forgetSession(String id) {
+    _missedRunReads.removeWhere((key, _) => key.$1 == id);
     _runs.removeWhere((key, _) => key.$1 == id);
     _lastRuns.remove(id);
     _runHistoryChanges.remove(id);
@@ -516,8 +527,9 @@ class _WorkspaceFlow {
     );
   }
 
-  /// 会话历史被重置后清理对应的历史计数与已结算审批。
+  /// 会话历史被重置后撤销补读，并清理历史计数与已结算审批。
   void resetConversationHistory(String id) {
+    _missedRunReads.removeWhere((key, _) => key.$1 == id);
     _runHistoryChanges.remove(id);
     _recentSettledApprovals.removeWhere(
       (_, approval) => approval.sessionId == id,

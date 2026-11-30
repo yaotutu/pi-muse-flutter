@@ -319,6 +319,7 @@ class _SessionFlow {
           conversation._recoveredDrafts.clear();
           conversation._feedbackRequests.clear();
           conversation.runsById.clear();
+          conversation.liveAgendaReceipts.clear();
           chat._workspace.resetConversationHistory(conversation.id);
           conversation.attachmentError = null;
           conversation.error = null;

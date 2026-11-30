@@ -191,6 +191,3 @@ String agendaErrorMessage(Object error) {
 /// 写请求的结果是否不确定。
 ///
 /// 这类失败可能是服务端已经写入、只是回执没到，必须回读权威状态，不能重发。
-bool isAmbiguousAgendaFailure(Object error) =>
-    error is ApiException &&
-    (error.status == 0 || error.status == 408 || error.status >= 500);

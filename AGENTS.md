@@ -27,7 +27,13 @@ Dart 文件采用 `snake_case.dart`，普通目录与 Markdown 文件用 ASCII �
 - 在工作区先读服务端 `docs/client-integration-guide.md`、`docs/client-notes.md` 及收件箱相关条目。联调时查目标实例 `/api/health`、`/docs`、`/openapi.json`。源码开发以服务端 `src/http/contracts/` 为协议定义，按实例版本核对已部署行为。
 - 服务端持有会话历史、运行状态和业务事实。连接级缓存、未发送草稿与本机 UI 偏好由客户端管理。更换连接或重置历史时，按连接代次、`sessionId` 与 `piSessionId` 隔离迟到响应。通知订阅由连接控制器统一分发。
 - 开发有独立业务视图的模块时，参照[跨端功能模板](../pi-muse-server/docs/capability-development.md#有独立业务视图的能力)与[日程客户端实现](docs/agenda-client.md)。独立检出时从[服务端能力模块开发规范](https://github.com/yaotutu/pi-muse/blob/main/docs/capability-development.md)进入。`features/chat/` 渲染聊天业务引用，`app/` 将打开请求交给对应业务视图。
+- `flutter test` 执行客户端依赖检查。功能页由应用层组装，基础层不得依赖功能或应用入口。直接导入、导出和条件导入违规会报告规则、源文件行号和目标。
+- 应用层显式向工作区注入 API 和连接事件流。健康模块由 `HealthStore` 合并在途查询并分发变更，表单保留临时输入。
+- 写入按服务端资源划分并发。HTTP 层区分 JSON 与空响应，统一判定结果未明。功能层决定回读目标，回包应用前核对资源版本和用户草稿版本，写入未明时只回读。
+- 聊天业务引用统一使用 `shared/business_ref_preview.dart`。功能模块提供按 ID 读取、摘要和错误文案，共享组件管理弹窗尺寸、滚动和操作区。
 - 安全存储只保存服务地址和 Session Token，AccessKey 用于换取 Token。Authorization 通过请求头传递。不记录凭据或真实用户会话。审批操作展示完整不可变预览并由用户逐次确认，分别呈现决定与执行状态。写入结果未明时先查权威状态。
+
+聊天正文的链接样式和无障碍链接语义由实际点击入口决定。只有正文范围有效、且已登记预览回调的结构化业务引用使用统一链接样式，点击先打开轻量预览。普通正文、标题、强调、列表编号、行内代码以及当前无打开动作的 Markdown 链接和网址使用正文配色。混合消息的样式、语义和点击行为由 `test/features/chat/chat_message_view_test.dart` 验证。
 
 ## 开发与验收
 

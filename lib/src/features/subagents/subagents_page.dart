@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/api.dart';
+import '../../shared/operation_feedback.dart';
 import 'subagent_detail_page.dart';
 import 'subagent_widgets.dart';
 import 'subagents_client.dart';
@@ -27,6 +28,7 @@ class _SubagentsPageState extends State<SubagentsPage> {
   List<SubagentSummary>? _subagents;
   Object? _error;
   bool _loading = true;
+  int _readVersion = 0;
   final Set<String> _toggling = {};
 
   @override
@@ -35,7 +37,11 @@ class _SubagentsPageState extends State<SubagentsPage> {
     _reload();
   }
 
-  Future<void> _reload({bool showSpinner = true}) async {
+  Future<bool> _reload({
+    bool showSpinner = true,
+    bool reportError = true,
+  }) async {
+    final read = ++_readVersion;
     if (showSpinner && _subagents == null) {
       setState(() {
         _loading = true;
@@ -44,14 +50,15 @@ class _SubagentsPageState extends State<SubagentsPage> {
     }
     try {
       final list = await _client.list();
-      if (!mounted) return;
+      if (!mounted || read != _readVersion) return false;
       setState(() {
         _subagents = list;
         _error = null;
         _loading = false;
       });
+      return true;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || read != _readVersion) return false;
       if (_subagents == null) {
         setState(() {
           _error = error;
@@ -59,11 +66,15 @@ class _SubagentsPageState extends State<SubagentsPage> {
         });
       } else {
         setState(() => _loading = false);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(subagentErrorMessage(error))));
+        if (reportError) _showMessage(subagentErrorMessage(error));
       }
+      return false;
     }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    showOperationFeedback(context, message);
   }
 
   Future<void> _openDetail(SubagentSummary summary) async {
@@ -88,6 +99,7 @@ class _SubagentsPageState extends State<SubagentsPage> {
       final updated = await _client.setEnabled(agent.id, enabled);
       if (!mounted) return;
       setState(() {
+        ++_readVersion;
         final current = _subagents;
         if (current != null) {
           _subagents = [
@@ -97,11 +109,15 @@ class _SubagentsPageState extends State<SubagentsPage> {
         }
       });
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(subagentErrorMessage(error))));
+      var message = subagentErrorMessage(error);
+      if (isWriteOutcomeUnknown(error)) {
+        final read =
+            mounted && await _reload(showSpinner: false, reportError: false);
+        message = read
+            ? '已重新读取 Subagent 列表，请核对当前状态。'
+            : '操作结果未确认，请刷新 Subagent 列表核对。';
       }
+      _showMessage(message);
     } finally {
       if (mounted) {
         setState(() => _toggling.remove(agent.id));

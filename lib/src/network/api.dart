@@ -7,7 +7,7 @@ import 'api_response.dart';
 import 'server_origin.dart';
 import 'sse_decoder.dart';
 
-export 'api_response.dart' show ApiException, Json;
+export 'api_response.dart' show ApiException, Json, isWriteOutcomeUnknown;
 export 'sse_decoder.dart' show SseFrame;
 
 const _connectTimeout = Duration(seconds: 8);
@@ -47,6 +47,20 @@ class MuseApi {
   Future<Json> delete(String path, [Json? body]) =>
       _request('DELETE', path, body: body);
 
+  Future<void> deleteNoContent(String path) async {
+    try {
+      final response = await _open('DELETE', path);
+      await _checkStatus(response, null);
+      if (response.statusCode != HttpStatus.noContent) {
+        await response.listen(null).cancel();
+        throw const ApiException(502);
+      }
+      await response.drain<void>().timeout(_restTimeout);
+    } catch (error) {
+      throw _safeError(error);
+    }
+  }
+
   Stream<SseFrame> events() => _stream('GET', '/api/events', workspace: true);
 
   Stream<SseFrame> run(Json body) =>
@@ -70,6 +84,10 @@ class MuseApi {
     try {
       final response = await _open(method, path, query: query, body: body);
       await _checkStatus(response, body);
+      if (response.statusCode == HttpStatus.noContent) {
+        await response.listen(null).cancel();
+        throw const ApiException(502);
+      }
       return await _readJson(
         response,
         _restTimeout - elapsed.elapsed,

@@ -25,17 +25,23 @@ class McpClient {
       McpAssistantServer.fromJson,
     );
     final assistantMap = {for (final item in assistantList) item.name: item};
-    final rawOverrides =
-        assistantJson['overrides'] as Map<String, dynamic>? ?? const {};
-    final overrides = {
-      for (final entry in rawOverrides.entries) entry.key: entry.value as bool,
-    };
     return McpOverview(
       servers: servers,
       diagnostics: diagnostics,
       assistantServers: assistantMap,
-      assistantOverrides: overrides,
     );
+  }
+
+  Future<McpServer?> getServer(String name) async {
+    try {
+      final result = await _api.get(
+        '/api/mcp/servers/${Uri.encodeComponent(name)}',
+      );
+      return McpServer.fromJson(result['server'] as Json);
+    } on ApiException catch (error) {
+      if (error.status == 404) return null;
+      rethrow;
+    }
   }
 
   Future<McpServer> upsertServer(String name, Json body) async {
@@ -70,8 +76,10 @@ class McpClient {
     return McpServer.fromJson(result['server'] as Json);
   }
 
-  Future<void> updateAssistantOverrides(Map<String, bool> overrides) async {
-    await _api.put('/api/assistant/mcp', {'overrides': overrides});
+  Future<void> setAssistantServerEnabled(String name, bool enabled) async {
+    await _api.patch('/api/assistant/mcp/${Uri.encodeComponent(name)}', {
+      'enabled': enabled,
+    });
   }
 }
 

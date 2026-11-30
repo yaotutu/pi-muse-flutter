@@ -8,6 +8,7 @@ import '../features/mcp/mcp_page.dart';
 import '../features/sms-sync/sms_sync.dart';
 import '../features/sms-sync/sms_sync_page.dart';
 import '../features/subagents/subagents_page.dart';
+import '../features/subagents/subagents_client.dart';
 import '../network/api.dart';
 import 'adaptive_layout.dart';
 
@@ -89,8 +90,12 @@ class SettingsPage extends StatelessWidget {
         section: SettingsSection.smsSync,
         icon: Icons.sms_outlined,
         label: '短信同步',
-        builder: (_) =>
-            SmsSyncPage(api: api, connectionUsesHttp: connectionUsesHttp),
+        builder: (_) => SmsSyncPage(
+          connectionUsesHttp: connectionUsesHttp,
+          onEnabled: () async {
+            await SubagentsClient(api).setEnabled('sms', true);
+          },
+        ),
         enabled: true,
       ),
     if (schedulesBuilder case final build?)

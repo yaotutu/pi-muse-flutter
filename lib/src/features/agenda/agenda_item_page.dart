@@ -295,9 +295,7 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
     final item = _item;
     if (item == null) return;
     final updated = await widget.agenda.setCompleted(item, !item.completed);
-    if (!mounted || updated == null) return;
-    setState(() => _item = updated);
-    _scheduleReminderRefresh(updated);
+    _applyWriteResult(updated);
   }
 
   Future<void> _delete(AgendaItem item) async {
@@ -321,75 +319,56 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
     final item = _item;
     if (item == null) return;
     final updated = await widget.agenda.setPinned(item, !item.pinned);
-    if (!mounted || updated == null) return;
-    setState(() => _item = updated);
-    _scheduleReminderRefresh(updated);
+    _applyWriteResult(updated);
   }
 
-  Future<void> _addReminder() async {
+  Future<void> _changeReminder([AgendaReminder? reminder]) async {
     final item = _item;
-    if (item == null) return;
+    final moment = reminder?.moment;
+    if (item == null || (reminder != null && moment == null)) return;
     final now = DateTime.now();
     final day = await showDatePicker(
       context: context,
-      initialDate: now,
+      initialDate: moment?.wallClock ?? now,
       firstDate: DateTime(now.year - 20),
       lastDate: DateTime(now.year + 20),
     );
     if (day == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
-      initialTime: const TimeOfDay(hour: 9, minute: 0),
+      initialTime: moment == null
+          ? const TimeOfDay(hour: 9, minute: 0)
+          : TimeOfDay.fromDateTime(moment.wallClock),
     );
     if (time == null || !mounted) return;
-    final updated = await widget.agenda.addReminder(
-      item.id,
-      day: day,
-      time:
-          '${time.hour.toString().padLeft(2, '0')}:'
-          '${time.minute.toString().padLeft(2, '0')}',
-    );
-    if (!mounted || updated == null) return;
-    setState(() => _item = updated);
-    _scheduleReminderRefresh(updated);
-  }
-
-  Future<void> _editReminder(AgendaReminder reminder) async {
-    final item = _item;
-    final moment = reminder.moment;
-    if (item == null || moment == null) return;
-    final day = await showDatePicker(
-      context: context,
-      initialDate: moment.wallClock,
-      firstDate: DateTime(DateTime.now().year - 20),
-      lastDate: DateTime(DateTime.now().year + 20),
-    );
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(moment.wallClock),
-    );
-    if (time == null || !mounted) return;
-    final updated = await widget.agenda.updateReminder(
-      item.id,
-      reminder.id,
-      day: day,
-      time:
-          '${time.hour.toString().padLeft(2, '0')}:'
-          '${time.minute.toString().padLeft(2, '0')}',
-    );
-    if (!mounted || updated == null) return;
-    setState(() => _item = updated);
-    _scheduleReminderRefresh(updated);
+    final clock =
+        '${time.hour.toString().padLeft(2, '0')}:'
+        '${time.minute.toString().padLeft(2, '0')}';
+    final updated = reminder == null
+        ? await widget.agenda.addReminder(item.id, day: day, time: clock)
+        : await widget.agenda.updateReminder(
+            item.id,
+            reminder.id,
+            day: day,
+            time: clock,
+          );
+    _applyWriteResult(updated);
   }
 
   Future<void> _cancelReminder(AgendaReminder reminder) async {
     final item = _item;
     if (item == null) return;
     final updated = await widget.agenda.deleteReminder(item.id, reminder.id);
-    if (!mounted || updated == null) return;
-    setState(() => _item = updated);
-    _scheduleReminderRefresh(updated);
+    _applyWriteResult(updated);
+  }
+
+  void _applyWriteResult(AgendaItem? updated) {
+    if (!mounted) return;
+    setState(() {
+      _error = updated == null ? widget.agenda.notice : null;
+      if (updated != null) _item = updated;
+    });
+    if (updated != null) _scheduleReminderRefresh(updated);
   }
 
   @override
@@ -670,8 +649,8 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
   Widget _reminderSection() {
     return _ReminderSection(
       item: _item,
-      onAdd: _addReminder,
-      onEdit: _editReminder,
+      onAdd: _changeReminder,
+      onEdit: _changeReminder,
       onCancel: _cancelReminder,
     );
   }

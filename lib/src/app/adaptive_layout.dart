@@ -11,7 +11,7 @@ class WorkspaceLayout {
 
   final Size size;
 
-  bool get useRail => size.width >= 600;
+  bool get useRail => size.width >= 600 && size.width > size.height;
   bool get useSplitPane => supportsTwoPanes(size);
   double get toolbarHeight => size.height < 480 ? kToolbarHeight : 64;
   double get sidebarWidth => size.width >= 1200 ? 280 : 240;
@@ -21,6 +21,7 @@ class WorkspaceLayout {
 enum WorkspaceDestination {
   chat('聊天', Icons.chat_bubble_outline, Icons.chat_bubble),
   agenda('日程', Icons.event_note_outlined, Icons.event_note),
+  health('健康', Icons.favorite_border, Icons.favorite),
   settings('设置', Icons.settings_outlined, Icons.settings);
 
   const WorkspaceDestination(this.label, this.icon, this.selectedIcon);
@@ -30,7 +31,7 @@ enum WorkspaceDestination {
   final IconData selectedIcon;
 }
 
-/// 窄窗使用底栏，较宽的窗口在布局起始侧显示导航轨。
+/// 竖屏和窄窗使用底栏，宽横屏在布局起始侧显示导航轨。
 class AdaptiveWorkspaceShell extends StatefulWidget {
   const AdaptiveWorkspaceShell({
     super.key,
@@ -94,7 +95,9 @@ class _AdaptiveWorkspaceShellState extends State<AdaptiveWorkspaceShell> {
     );
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: useRail ? colors.surfaceContainerLow : null,
+      backgroundColor: useRail || widget.sidebar != null
+          ? colors.surfaceContainerLow
+          : null,
       drawer: layout.useSplitPane ? null : widget.drawer,
       onDrawerChanged: layout.useSplitPane ? null : widget.onDrawerChanged,
       bottomNavigationBar: useRail || widget.hideBottomBar
@@ -118,7 +121,7 @@ class _AdaptiveWorkspaceShellState extends State<AdaptiveWorkspaceShell> {
                   ),
               ],
             ),
-      body: !useRail
+      body: !useRail && widget.sidebar == null
           ? body
           : SafeArea(
               child: Padding(
@@ -126,24 +129,25 @@ class _AdaptiveWorkspaceShellState extends State<AdaptiveWorkspaceShell> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    NavigationRail(
-                      minWidth: 96,
-                      scrollable: true,
-                      backgroundColor: colors.surfaceContainerLow,
-                      labelType: NavigationRailLabelType.all,
-                      selectedLabelTextStyle: theme.textTheme.labelMedium
-                          ?.copyWith(color: colors.secondary),
-                      selectedIndex: widget.destination.index,
-                      onDestinationSelected: _select,
-                      destinations: [
-                        for (final item in WorkspaceDestination.values)
-                          NavigationRailDestination(
-                            icon: Icon(item.icon),
-                            selectedIcon: Icon(item.selectedIcon),
-                            label: Text(item.label),
-                          ),
-                      ],
-                    ),
+                    if (useRail)
+                      NavigationRail(
+                        minWidth: 96,
+                        scrollable: true,
+                        backgroundColor: colors.surfaceContainerLow,
+                        labelType: NavigationRailLabelType.all,
+                        selectedLabelTextStyle: theme.textTheme.labelMedium
+                            ?.copyWith(color: colors.secondary),
+                        selectedIndex: widget.destination.index,
+                        onDestinationSelected: _select,
+                        destinations: [
+                          for (final item in WorkspaceDestination.values)
+                            NavigationRailDestination(
+                              icon: Icon(item.icon),
+                              selectedIcon: Icon(item.selectedIcon),
+                              label: Text(item.label),
+                            ),
+                        ],
+                      ),
                     if (widget.sidebar case final sidebar?) ...[
                       SizedBox(
                         width: layout.sidebarWidth,

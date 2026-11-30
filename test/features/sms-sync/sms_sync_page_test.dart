@@ -84,7 +84,14 @@ void main() {
       return {'enabled': enabled, 'permission': permission, 'pending': 0};
     });
     await tester.pumpWidget(
-      MaterialApp(home: SmsSyncPage(api: fakeApi, connectionUsesHttp: true)),
+      MaterialApp(
+        home: SmsSyncPage(
+          onEnabled: () async {
+            await fakeApi.patch('/api/subagents/sms', {'enabled': true});
+          },
+          connectionUsesHttp: true,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     final toggle = find.byType(SwitchListTile);

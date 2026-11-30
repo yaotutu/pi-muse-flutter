@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -326,27 +327,13 @@ class ChatMessageView extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: MarkdownBody(
-              data: hasText ? linked.source : '无可显示的正文',
-              fitContent: false,
-              // 浏览时只渲染正文，选字放在独立页面，避免与聊天竖滑竞争。
-              // 保留回复原文的单换行。Markdown 图片只展示替代文本。
-              softLineBreak: true,
-              blockSyntaxes: const [_ChatHeadingSyntax()],
-              imageBuilder: (_, _, alt) => Text(alt ?? '', style: body),
-              builders: {
-                'chat-heading-accent': _ChatHeadingAccentBuilder(),
-                'pre': _ChatCodeBlockBuilder(),
-              },
-              styleSheet: replyStyles,
-              bulletBuilder: (bullet) =>
-                  _buildListMarker(bullet, replyStyles, textScaler),
-              // 只认本机生成的引用入口，正文里的同名链接照旧不处理。
-              onTapLink: (label, href, title) {
-                final link = businessRefLinkAt(linked, label, href);
-                if (link == null) return;
-                navigator?.openerFor(link.ref.kind)?.call(link.ref);
-              },
+            child: _ChatReplyMarkdown(
+              text: linked,
+              hasText: hasText,
+              navigator: navigator,
+              styles: replyStyles,
+              bodyStyle: body,
+              textScaler: textScaler,
             ),
           ),
           if (time != null || actions.isNotEmpty) ...[
@@ -391,6 +378,112 @@ class _ChatHeadingSyntax extends md.HeaderSyntax {
       }
     }
     return node;
+  }
+}
+
+class _ChatReplyMarkdown extends StatefulWidget {
+  const _ChatReplyMarkdown({
+    required this.text,
+    required this.hasText,
+    required this.navigator,
+    required this.styles,
+    required this.bodyStyle,
+    required this.textScaler,
+  });
+
+  final BusinessRefText text;
+  final bool hasText;
+  final BusinessRefNavigator? navigator;
+  final MarkdownStyleSheet styles;
+  final TextStyle bodyStyle;
+  final TextScaler textScaler;
+
+  @override
+  State<_ChatReplyMarkdown> createState() => _ChatReplyMarkdownState();
+}
+
+class _ChatReplyMarkdownState extends State<_ChatReplyMarkdown> {
+  final _recognizers = <String, TapGestureRecognizer>{};
+
+  void _disposeRecognizers() {
+    for (final recognizer in _recognizers.values) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ChatReplyMarkdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text.source != widget.text.source ||
+        oldWidget.navigator != widget.navigator) {
+      _disposeRecognizers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MarkdownBody(
+    data: widget.hasText ? widget.text.source : '无可显示的正文',
+    fitContent: false,
+    // 保留原文换行，图片仅显示替代文本。选择文字使用独立页面。
+    softLineBreak: true,
+    blockSyntaxes: const [_ChatHeadingSyntax()],
+    imageBuilder: (_, _, alt) => Text(alt ?? '', style: widget.bodyStyle),
+    builders: {
+      'a': _ChatLinkBuilder(widget.text, widget.navigator, _recognizers),
+      'chat-heading-accent': _ChatHeadingAccentBuilder(),
+      'pre': _ChatCodeBlockBuilder(),
+    },
+    styleSheet: widget.styles,
+    bulletBuilder: (bullet) =>
+        _buildListMarker(bullet, widget.styles, widget.textScaler),
+  );
+}
+
+class _ChatLinkBuilder extends MarkdownElementBuilder {
+  _ChatLinkBuilder(this.text, this.navigator, this.recognizers);
+
+  final BusinessRefText text;
+  final BusinessRefNavigator? navigator;
+  final Map<String, TapGestureRecognizer> recognizers;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final link = businessRefLinkAt(
+      text,
+      element.textContent,
+      element.attributes['href'],
+    );
+    if (link == null) return null;
+    final open = navigator?.openerFor(link.ref.kind);
+    if (open == null) return null;
+    // 样式和点击由同一个有效的业务入口产生。普通链接保留正文排版。
+    final recognizer = recognizers.putIfAbsent(
+      link.href,
+      TapGestureRecognizer.new,
+    );
+    recognizer.onTap = () => open(link.ref);
+    return Text.rich(
+      TextSpan(
+        text: link.label,
+        style: (parentStyle ?? const TextStyle()).copyWith(
+          color: Theme.of(context).colorScheme.primary,
+          decoration: TextDecoration.underline,
+        ),
+        recognizer: recognizer,
+      ),
+    );
   }
 }
 
@@ -547,7 +640,7 @@ MarkdownStyleSheet _replyStyles(
     fontWeight: FontWeight.w600,
   );
   final listBullet = listText.copyWith(
-    color: colors.primary,
+    color: body.color,
     fontWeight: FontWeight.w700,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
@@ -563,7 +656,7 @@ MarkdownStyleSheet _replyStyles(
     h1Padding: headingInset,
     h2Padding: headingInset,
     h3Padding: headingInset,
-    strong: TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
+    strong: const TextStyle(fontWeight: FontWeight.w600),
     blockSpacing: 12,
     listIndent: _listMarkerWidth(
       _listMarkerSample,
@@ -572,7 +665,7 @@ MarkdownStyleSheet _replyStyles(
     ).ceilToDouble(),
     listBulletPadding: const EdgeInsets.only(right: 6),
     listBullet: listBullet,
-    a: TextStyle(color: colors.primary, decoration: TextDecoration.underline),
+    a: TextStyle(color: body.color, decoration: TextDecoration.none),
     horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(color: colors.outlineVariant)),
     ),
@@ -590,7 +683,7 @@ MarkdownStyleSheet _replyStyles(
     code: TextStyle(
       fontSize: 13,
       fontFamily: 'monospace',
-      color: colors.primary,
+      color: body.color,
       backgroundColor: colors.surfaceContainerLow,
     ),
     codeblockDecoration: BoxDecoration(

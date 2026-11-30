@@ -8,6 +8,9 @@ class ApiException implements Exception {
   final int status;
   final String? code;
 
+  bool get writeOutcomeUnknown =>
+      status < 400 || status == 408 || status >= 500;
+
   String get message => switch (status) {
     0 => 'Connection failed.',
     408 => 'Request timed out.',
@@ -36,3 +39,7 @@ Json decodeApiJson(String text) {
   }
   throw const ApiException(502);
 }
+
+/// 未取得明确拒绝时先回读，防止重复提交已经落盘的写入。
+bool isWriteOutcomeUnknown(Object error) =>
+    error is! ApiException || error.writeOutcomeUnknown;

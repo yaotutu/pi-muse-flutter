@@ -12,10 +12,29 @@ import '../support/agenda_test_api.dart';
 /// 记录事项读取请求的日程替身。
 class _AgendaApi extends AgendaTestApi {
   final itemReads = <String>[];
+  final healthReads = <String>[];
+  static const healthRecord = {
+    'id': 'record-1',
+    'kind': 'water',
+    'version': 1,
+    'title': '下午补水',
+    'occurredAt': '2026-11-30T12:00:00Z',
+    'details': {'volumeMl': 350},
+  };
 
   @override
   Future<Json> get(String path, {Map<String, String>? query}) async {
     if (path.startsWith('/api/agenda/items/')) itemReads.add(path);
+    if (path == '/api/health/profile') return {};
+    if (path == '/api/health/records') {
+      return {
+        'records': [healthRecord],
+      };
+    }
+    if (path == '/api/health/records/record-1') {
+      healthReads.add(path);
+      return healthRecord;
+    }
     return super.get(path, query: query);
   }
 }
@@ -97,6 +116,8 @@ void main() {
         ),
         home: WorkspacePage(
           chat: chat,
+          api: chat.api,
+          events: chat.workspaceEvents,
           appearance: appearance,
           connectionBuilder: (_) => const SizedBox(),
         ),
@@ -104,6 +125,67 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('health navigation and chat reference open the same record', (
+    tester,
+  ) async {
+    chat.active.history = [
+      ChatMessage('agenda', 'assistant', '买牛奶', businessRefs: [_ref('item-1')]),
+      ChatMessage(
+        'reply',
+        'assistant',
+        '饮水记录',
+        businessRefs: [
+          BusinessRef.tryParse({
+            'kind': 'health_record',
+            'id': 'record-1',
+            'text': '饮水记录',
+            'start': 0,
+            'end': 4,
+          })!,
+        ],
+      ),
+    ];
+    await pumpWorkspace(tester);
+    await tester.tap(find.text('买牛奶'));
+    await tester.pumpAndSettle();
+    final agendaDialog = tester.getRect(find.byType(Dialog));
+    final agendaDetails = tester.getRect(
+      find.widgetWithText(FilledButton, '查看详情'),
+    );
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('饮水记录'));
+    await tester.pumpAndSettle();
+    expect(find.text('健康记录预览'), findsOneWidget);
+    expect(tester.getRect(find.byType(Dialog)), agendaDialog);
+    expect(
+      tester.getRect(find.widgetWithText(FilledButton, '查看详情')),
+      agendaDetails,
+    );
+    expect(find.text('350 mL'), findsOneWidget);
+    expect(find.text('健康记录详情'), findsNothing);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.text('健康记录预览'), findsNothing);
+    expect(find.text('饮水记录'), findsOneWidget);
+    await tester.tap(find.text('饮水记录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('查看详情'));
+    await tester.pumpAndSettle();
+    expect(find.text('健康记录详情'), findsOneWidget);
+    expect(find.text('350'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('饮水记录'), findsOneWidget);
+    await tester.tap(find.text('健康'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('下午补水'));
+    await tester.pumpAndSettle();
+    expect(find.text('350'), findsOneWidget);
+    // 两次预览和两个详情入口都回读同一个记录 ID。
+    expect(api.healthReads, List.filled(4, '/api/health/records/record-1'));
+  });
 
   testWidgets('the reference previews and opens the exact item on demand', (
     tester,

@@ -449,6 +449,30 @@ void main() {
       },
     );
 
+    test(
+      'a failed read after an ambiguous write is reported accurately',
+      () async {
+        final api = AgendaTestApi()
+          ..items = [
+            {'id': 'a', 'title': '取快递'},
+          ]
+          ..agendaWriteFailure = const ApiException(408)
+          ..agendaReadFailure = const ApiException(502);
+        final controller = AgendaController(
+          client: AgendaClient(api),
+          events: const Stream.empty(),
+        );
+        addTearDown(controller.dispose);
+        expect(
+          await controller.setCompleted(await controller.read('a'), true),
+          isNull,
+        );
+        expect(controller.notice, contains('无法读取最新状态'));
+        expect(controller.notice, isNot(contains('已刷新')));
+        expect(api.agendaWrites, hasLength(1));
+      },
+    );
+
     test('a rejected write keeps the server error', () async {
       final api = AgendaTestApi()
         ..items = [

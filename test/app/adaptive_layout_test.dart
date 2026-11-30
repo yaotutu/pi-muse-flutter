@@ -13,11 +13,14 @@ void main() {
     for (final (width, height, rail, twoPanes) in [
       (390.0, 844.0, false, false),
       (599.0, 961.0, false, false),
-      (600.0, 961.0, true, false),
+      (600.0, 961.0, false, false),
+      (599.0, 400.0, false, false),
+      (600.0, 400.0, true, false),
+      (600.0, 600.0, false, false),
       (839.0, 600.0, true, false),
       (840.0, 479.0, true, false),
       (840.0, 480.0, true, true),
-      (840.0, 1100.0, true, true),
+      (840.0, 1100.0, false, true),
     ]) {
       final layout = WorkspaceLayout.fromSize(Size(width, height));
       expect(layout.useRail, rail, reason: '${width}dp × ${height}dp');
@@ -34,6 +37,8 @@ void main() {
     home: WorkspacePage(
       key: ObjectKey(chat),
       chat: chat,
+      api: chat.api,
+      events: chat.workspaceEvents,
       appearance: appearance,
       connectionBuilder: connectionBuilder ?? (_) => const SizedBox(),
     ),
@@ -66,7 +71,7 @@ void main() {
       await tester.pumpWidget(buildApp(chat, appearance));
       final bar = find.byType(NavigationBar);
       expect(tester.getSize(bar).height, 64);
-      for (final label in ['聊天', '日程', '设置']) {
+      for (final label in ['聊天', '日程', '健康', '设置']) {
         final destination = find.widgetWithText(NavigationDestination, label);
         expect(
           tester.widget<NavigationDestination>(destination).enabled,
@@ -79,7 +84,7 @@ void main() {
   );
 
   testWidgets(
-    'medium portrait keeps the leading rail and one pane when the keyboard opens',
+    'medium portrait uses bottom navigation and the keyboard never brings up a rail',
     (tester) async {
       tester.view.physicalSize = const Size(601, 961);
       tester.view.devicePixelRatio = 1;
@@ -92,13 +97,16 @@ void main() {
       addTearDown(appearance.dispose);
 
       await tester.pumpWidget(buildApp(chat, appearance));
-      expect(find.byType(NavigationBar), findsNothing);
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
       expect(find.byTooltip('打开导航菜单'), findsOneWidget);
       tester.view.viewInsets = const FakeViewPadding(bottom: 420);
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
       expect(find.byTooltip('打开导航菜单'), findsOneWidget);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
     },
   );
 
@@ -153,6 +161,11 @@ void main() {
 
       // 窗口缩窄时切换为底栏，聊天草稿原样保留。
       final chatState = tester.state(find.byType(ChatPage));
+      tester.view.physicalSize = const Size(900, 1100);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.text('研究笔记'), findsOneWidget);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);

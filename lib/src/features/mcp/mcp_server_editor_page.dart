@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../network/api.dart';
 import 'mcp_client.dart';
 import 'mcp_models.dart';
 import 'mcp_section_card.dart';
@@ -111,23 +112,24 @@ class McpServerEditorPageState extends State<McpServerEditorPage> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
     setState(() {
       _saving = true;
       _error = null;
     });
+    final description = _descriptionController.text.trim();
+    final timeout = int.parse(_timeoutController.text.trim());
+    final existing = widget.existing;
+    final name = existing?.name ?? _nameController.text.trim();
+    final metadataOnly = existing != null && !_replaceConnection;
     try {
-      final description = _descriptionController.text.trim();
-      final timeout = int.parse(_timeoutController.text.trim());
-      final existing = widget.existing;
-      if (existing != null && !_replaceConnection) {
+      if (metadataOnly) {
         await widget.client.patchServer(
-          existing.name,
+          name,
           description: description,
           timeout: timeout,
         );
       } else {
-        final name = existing?.name ?? _nameController.text.trim();
         final body = <String, dynamic>{
           'type': _transport == McpTransport.http ? 'http' : 'stdio',
           'enabled': true,
@@ -163,8 +165,27 @@ class McpServerEditorPageState extends State<McpServerEditorPage> {
       });
     } catch (error) {
       if (!mounted) return;
+      var message = mcpErrorMessage(error);
+      if (isWriteOutcomeUnknown(error)) {
+        try {
+          final current = await widget.client.getServer(name);
+          if (!mounted) return;
+          if (metadataOnly &&
+              current?.description == description &&
+              current?.timeout == timeout) {
+            Navigator.of(context).pop(true);
+            return;
+          }
+          message = current == null
+              ? '保存结果未确认。重新读取后暂未发现该服务。'
+              : '保存结果未确认。服务端已有同名服务，请返回列表核对公开配置。';
+        } catch (_) {
+          message = '保存结果未确认，暂时无法读取 MCP 服务。';
+        }
+      }
+      if (!mounted) return;
       setState(() {
-        _error = mcpErrorMessage(error);
+        _error = message;
         _saving = false;
       });
     }

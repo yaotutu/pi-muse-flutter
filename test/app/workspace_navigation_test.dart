@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pi_muse_flutter/src/app/adaptive_layout.dart';
 import 'package:pi_muse_flutter/src/app/workspace_page.dart';
 import 'package:pi_muse_flutter/src/features/appearance/appearance.dart';
 import 'package:pi_muse_flutter/src/features/chat/chat_controller.dart';
@@ -31,6 +32,8 @@ void main() {
         MaterialApp(
           home: WorkspacePage(
             chat: chat,
+            api: chat.api,
+            events: chat.workspaceEvents,
             appearance: appearance,
             connectionBuilder: (_) => const SizedBox(),
           ),
@@ -78,6 +81,8 @@ void main() {
         MaterialApp(
           home: WorkspacePage(
             chat: chat,
+            api: chat.api,
+            events: chat.workspaceEvents,
             appearance: appearance,
             connectionBuilder: (_) => const SizedBox(),
           ),
@@ -203,6 +208,8 @@ void main() {
         theme: museTheme(MusePalette.indigo.colors(Brightness.light)),
         home: WorkspacePage(
           chat: chat,
+          api: chat.api,
+          events: chat.workspaceEvents,
           appearance: appearance,
           connectionBuilder: (_) =>
               Scaffold(appBar: AppBar(title: const Text('服务器连接'))),
@@ -265,13 +272,16 @@ void main() {
     final destinations = tester.widget<NavigationBar>(bottom).destinations;
     expect(
       destinations.cast<NavigationDestination>().map((item) => item.label),
-      ['聊天', '日程', '设置'],
+      ['聊天', '日程', '健康', '设置'],
     );
     expect((destinations[1] as NavigationDestination).enabled, isTrue);
     expect((destinations[2] as NavigationDestination).enabled, isTrue);
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationBar>(bottom).selectedIndex, 2);
+    expect(
+      tester.widget<NavigationBar>(bottom).selectedIndex,
+      WorkspaceDestination.settings.index,
+    );
     expect(navigator.currentState!.canPop(), isFalse);
     expect(find.byType(BackButton), findsNothing);
     expect(find.text('外观'), findsOneWidget);
@@ -282,7 +292,10 @@ void main() {
     expect(find.text('服务器连接'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationBar>(bottom).selectedIndex, 2);
+    expect(
+      tester.widget<NavigationBar>(bottom).selectedIndex,
+      WorkspaceDestination.settings.index,
+    );
     await tester.tap(find.text('聊天'));
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationBar>(bottom).selectedIndex, 0);
@@ -290,7 +303,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: drawer, matching: find.text('设置')));
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationBar>(bottom).selectedIndex, 2);
+    expect(
+      tester.widget<NavigationBar>(bottom).selectedIndex,
+      WorkspaceDestination.settings.index,
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationBar>(bottom).selectedIndex, 0);

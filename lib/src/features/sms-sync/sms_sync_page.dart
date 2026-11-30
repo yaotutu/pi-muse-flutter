@@ -2,15 +2,17 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../network/api.dart';
 import 'sms_history_section.dart';
 import 'sms_sync.dart';
-import '../subagents/subagents_client.dart';
 
 class SmsSyncPage extends StatefulWidget {
-  const SmsSyncPage({super.key, this.api, required this.connectionUsesHttp});
+  const SmsSyncPage({
+    super.key,
+    this.onEnabled,
+    required this.connectionUsesHttp,
+  });
 
-  final MuseApi? api;
+  final Future<void> Function()? onEnabled;
   final bool connectionUsesHttp;
 
   @override
@@ -26,8 +28,9 @@ class _SmsSyncPageState extends State<SmsSyncPage> with WidgetsBindingObserver {
   Map<String, Object?>? _status;
   late final Timer _poll;
   bool _busy = false;
-  bool _reading = false;
+  Completer<void>? _reading;
   bool _refreshAfterRead = false;
+  String? _readError;
   String? _error;
 
   @override
@@ -53,24 +56,34 @@ class _SmsSyncPageState extends State<SmsSyncPage> with WidgetsBindingObserver {
   }
 
   Future<void> _refresh({bool requestFresh = false}) async {
-    if (_reading) {
+    if (_reading case final pending?) {
       _refreshAfterRead |= requestFresh;
-      return;
+      return pending.future;
     }
-    _reading = true;
+    final pending = Completer<void>();
+    _reading = pending;
+    try {
+      do {
+        _refreshAfterRead = false;
+        await _readStatus();
+      } while (mounted && _refreshAfterRead);
+    } finally {
+      _reading = null;
+      pending.complete();
+    }
+  }
+
+  Future<void> _readStatus() async {
     try {
       final status = await SmsSync.status();
-      if (mounted) setState(() => _status = status);
+      if (mounted) {
+        setState(() {
+          _status = status;
+          _readError = null;
+        });
+      }
     } catch (_) {
-      if (mounted && _status == null) {
-        setState(() => _error = '无法读取本机短信同步状态');
-      }
-    } finally {
-      _reading = false;
-      if (_refreshAfterRead && mounted) {
-        _refreshAfterRead = false;
-        unawaited(_refresh());
-      }
+      if (mounted) setState(() => _readError = '无法读取本机短信同步状态');
     }
   }
 
@@ -101,11 +114,13 @@ class _SmsSyncPageState extends State<SmsSyncPage> with WidgetsBindingObserver {
     }
     await _run(() async {
       await SmsSync.setEnabled(enabled);
-      if (widget.api case final api? when enabled) {
+      if (widget.onEnabled case final onEnabled? when enabled) {
         try {
-          await SubagentsClient(api).setEnabled('sms', true);
+          await onEnabled();
         } catch (_) {
-          // 本机开关已保存，服务端收到短信时可自行开启对应子代理。
+          if (mounted) {
+            setState(() => _error = '本机短信同步已开启，暂时无法启用服务端短信 Subagent');
+          }
         }
       }
     });
@@ -115,6 +130,7 @@ class _SmsSyncPageState extends State<SmsSyncPage> with WidgetsBindingObserver {
     Future<void> Function() action, {
     String errorMessage = '无法更新本机短信同步，请重试',
   }) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -125,7 +141,7 @@ class _SmsSyncPageState extends State<SmsSyncPage> with WidgetsBindingObserver {
       if (mounted) setState(() => _error = errorMessage);
     } finally {
       if (mounted) {
-        await _refresh();
+        await _refresh(requestFresh: true);
         if (mounted) setState(() => _busy = false);
       }
     }
@@ -262,7 +278,7 @@ class _SmsSyncPageState extends State<SmsSyncPage> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 8),
                   const Divider(height: 1),
-                  if (status == null && _error == null)
+                  if (status == null && (_error ?? _readError) == null)
                     const Padding(
                       padding: EdgeInsets.all(32),
                       child: Center(child: CircularProgressIndicator()),
@@ -307,7 +323,7 @@ class _SmsSyncPageState extends State<SmsSyncPage> with WidgetsBindingObserver {
                         '${localizations.formatCompactDate(successTime)} '
                             '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(successTime))}',
                       ),
-                    if (_error case final error?)
+                    if ((_error ?? _readError) case final error?)
                       _infoRow(
                         Icons.error_outline,
                         '出错了',

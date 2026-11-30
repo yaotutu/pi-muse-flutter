@@ -40,16 +40,17 @@ class _ConnectionPageState extends State<ConnectionPage> {
       setState(() => _error = '请输入完整的 HTTP 或 HTTPS 服务器地址，可带端口');
       return;
     }
-    if (widget.onBeforeConnect case final before?) {
-      final proceed = await before(context);
-      if (!mounted || !proceed) return;
-    }
+    final accessKey = _key.text.trim();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.onConnect(address, _key.text.trim());
+      if (widget.onBeforeConnect case final before?) {
+        final proceed = await before(context);
+        if (!mounted || !proceed) return;
+      }
+      await widget.onConnect(address, accessKey);
       if (mounted) {
         _key.clear();
         if (closeAfter) navigator.pop();

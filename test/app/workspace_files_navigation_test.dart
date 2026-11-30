@@ -71,6 +71,8 @@ void main() {
           theme: museTheme(MusePalette.indigo.colors(Brightness.light)),
           home: WorkspacePage(
             chat: chat,
+            api: chat.api,
+            events: chat.workspaceEvents,
             appearance: appearance,
             connectionBuilder: (_) => const SizedBox(),
           ),
