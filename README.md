@@ -56,6 +56,8 @@ flutter run -d <android-device-id>
 
 本地设备验收优先使用 `TB300FU` 实体平板：用 `adb devices -l` 确认识别为 `device`，并将其设备序列号传给 `flutter run -d`。仅在平板无法连接时回退到模拟器。
 
+Android 冷启动画面使用独立的高清企鹅素材，背景跟随系统浅色或深色模式。
+
 模拟器卡在启动画面时，可加 `--no-enable-impeller --enable-software-rendering` 复验。Debug APK 位于 `build/app/outputs/flutter-apk/app-debug.apk`。
 
 模块职责、门禁和真实验收见 [AGENTS.md](AGENTS.md)，签名与发版见 [Android 发布指南](docs/android-release.md)。
@@ -105,6 +107,8 @@ See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotu
 Use the [Flutter version pinned in CI](.github/workflows/ci.yml), JDK 17, and the Android SDK. Running the app requires an Android device or emulator. Run the commands in the Chinese section above from this repository root.
 
 For local device acceptance, use the physical `TB300FU` tablet first. Check that `adb devices -l` lists it as `device` and pass its serial to `flutter run -d`. Use an emulator only if the tablet cannot connect.
+
+The Android cold-start screen uses a dedicated high-resolution penguin image and follows the system light or dark mode.
 
 If the emulator stalls at the splash screen, retry `flutter run` with `--no-enable-impeller --enable-software-rendering`. The Debug APK is at `build/app/outputs/flutter-apk/app-debug.apk`.
 
