@@ -168,6 +168,65 @@ SseFrame _status(Json submitted, int revision, String status) => SseFrame(
 );
 
 void main() {
+  test('ready and live scheduled runs do not commandeer chat', () async {
+    final api = _Transport();
+    final events = _Transport();
+    final chat = ChatController(api, () => events)..start();
+    addTearDown(chat.dispose);
+
+    Json job(String id, int revision, String status) => {
+      'instanceId': 'test-instance',
+      'sessionId': mainSession,
+      'runId': id,
+      'source': 'job',
+      'revision': revision,
+      'status': status,
+    };
+
+    events.stream.add(
+      SseFrame(
+        event: 'ready',
+        data: {
+          ..._ready.data,
+          'sessionStatuses': [job('job-one', 1, 'running')],
+        },
+      ),
+    );
+    events.stream.add(
+      SseFrame(
+        event: 'session_status_updated',
+        data: job('job-two', 1, 'running'),
+      ),
+    );
+    await _tick();
+    expect(chat.activeRun(mainSession), isNull);
+    expect(
+      chat.executionRuns(mainSession).map((run) => run['runId']),
+      unorderedEquals(['job-one', 'job-two']),
+    );
+    expect(events.reattachCalls, isEmpty);
+
+    chat.setDraft('Continue chatting');
+    final sending = chat.send();
+    await _tick();
+    expect(api.submitted, hasLength(1));
+    events.stream.add(
+      SseFrame(
+        event: 'session_status_updated',
+        data: job('job-one', 2, 'succeeded'),
+      ),
+    );
+    await _tick();
+    expect(chat.active.lastRun, isNull);
+    expect(chat.active.submission?.settled, isFalse);
+    expect(
+      chat.executionRuns(mainSession).map((run) => run['runId']),
+      unorderedEquals(['job-one', 'job-two']),
+    );
+    await api.runStream.close();
+    await sending;
+  });
+
   test(
     'execution details recover a missed terminal run and clear it on restart',
     () async {

@@ -192,7 +192,7 @@ class _WorkspaceFlow {
       switch (frame.event) {
         case 'session_status_updated':
           recordRun(data);
-          if (data['sessionId'] == chat.activeId) {
+          if (data['source'] != 'job' && data['sessionId'] == chat.activeId) {
             chat._draft.syncAttachedStream(chat.active);
           }
         case 'approval_pending':
@@ -252,8 +252,7 @@ class _WorkspaceFlow {
           (endedAt != null && endedAt.compareTo(lastEndedAt) >= 0)) {
         _lastRuns[key.$1] = run;
       }
-      final conversation = chat.conversations[key.$1];
-      if (conversation == null) return;
+      if (run['source'] == 'job' || conversation == null) return;
       conversation.lastRun = run;
       if (conversation.attachedRunId == key.$2) {
         conversation.stoppingActiveRun = false;
@@ -276,7 +275,7 @@ class _WorkspaceFlow {
       status == 'succeeded' || status == 'failed' || status == 'cancelled';
 
   /// 指定会话是否还有正在运行的执行。
-  bool hasRunningRun(String id) => _runs.keys.any((key) => key.$1 == id);
+  bool hasRunningRun(String id) => activeRun(id) != null;
 
   /// 指定运行的实时状态。
   Json? runningRun(String sessionId, String runId) => _runs[(sessionId, runId)];
@@ -348,11 +347,11 @@ class _WorkspaceFlow {
     }
   }
 
-  /// 指定会话正在运行的执行记录。
+  /// 指定会话正在运行的前台聊天。
   Json? activeRun(String id) {
     if (!chat.synchronized) return null;
     return _runs.entries
-        .where((entry) => entry.key.$1 == id)
+        .where((entry) => entry.key.$1 == id && entry.value['source'] != 'job')
         .map((entry) => entry.value)
         .firstOrNull;
   }
@@ -385,7 +384,7 @@ class _WorkspaceFlow {
         .map((entry) => entry.value)
         .toList();
     final last = _lastRuns[id];
-    if (active.isEmpty && last != null) active.add(last);
+    if (last != null) active.add(last);
     return active;
   }
 

@@ -328,7 +328,7 @@ class _SessionFlow {
         conversation.revision = data['revision'] as String;
         final lastRun = data['lastRun'];
         if (lastRun is Json) {
-          conversation.lastRun = lastRun;
+          conversation.lastRun = lastRun['source'] == 'job' ? null : lastRun;
           final runId = lastRun['runId'];
           if (runId is String && runId.isNotEmpty) {
             conversation.runsById[runId] = lastRun;
