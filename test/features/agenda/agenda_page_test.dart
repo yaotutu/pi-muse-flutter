@@ -35,6 +35,61 @@ String _today() =>
     formatAgendaDate(agendaTimeInZone(DateTime.now(), 'Asia/Shanghai')!);
 
 void main() {
+  testWidgets(
+    'agenda row swipes reveal actions and deletion needs confirmation',
+    (tester) async {
+      final api = AgendaTestApi()
+        ..items = [agendaItem('item', '横滑验证', schedule: _today())];
+      final agenda = AgendaController(
+        client: AgendaClient(api),
+        events: const Stream.empty(),
+      );
+      addTearDown(agenda.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AgendaPage(
+            agenda: agenda,
+            keyboardVisible: false,
+            showCalendarPane: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final title = find.text('横滑验证');
+      expect(find.byType(Checkbox), findsNothing);
+      await tester.drag(title, const Offset(160, 0));
+      await tester.pumpAndSettle();
+      expect(api.agendaWrites, isEmpty);
+      await tester.tap(find.text('标记完成'));
+      await tester.pumpAndSettle();
+      expect(api.agendaWrites.single.$2?['completed'], true);
+      agenda.setScope(AgendaScope.all);
+      await tester.pumpAndSettle();
+      await tester.drag(title, const Offset(160, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('恢复为未完成'));
+      await tester.pumpAndSettle();
+      expect(api.agendaWrites.last.$2?['completed'], false);
+      for (final confirm in [false, true]) {
+        await tester.drag(title, const Offset(-160, 0));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('删除'));
+        await tester.pumpAndSettle();
+        expect(api.agendaWrites, hasLength(2));
+        final dialog = find.byType(AlertDialog);
+        await tester.tap(
+          find.descendant(
+            of: dialog,
+            matching: find.text(confirm ? '删除' : '取消'),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(api.agendaWrites.last, ('/api/agenda/items/item', null));
+      expect(title, findsNothing);
+    },
+  );
+
   testWidgets('calendar swipes flip adjacent weeks and preserve the weekday', (
     tester,
   ) async {

@@ -120,6 +120,10 @@ class AgendaTestApi extends MuseApi {
     if (body['pinned'] is bool) {
       next['pinnedAt'] = body['pinned'] == true ? '2026-03-01T00:00:00Z' : null;
     }
+    items = [
+      for (final entry in items)
+        if (entry == item) next else entry,
+    ];
     return next;
   }
 
@@ -128,7 +132,12 @@ class AgendaTestApi extends MuseApi {
     agendaWrites.add((path, body));
     if (agendaWriteFailure != null) throw agendaWriteFailure!;
     final parts = path.substring('/api/agenda/items/'.length).split('/');
-    return _require(parts.first);
+    final item = _require(parts.first);
+    if (parts.length == 1) {
+      items = items.where((entry) => entry != item).toList();
+      return {'ok': true};
+    }
+    return item;
   }
 
   Json _require(String id) {

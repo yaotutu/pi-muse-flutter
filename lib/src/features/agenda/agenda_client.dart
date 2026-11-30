@@ -109,6 +109,13 @@ class AgendaClient {
     return AgendaItem.fromJson(_payload(result), timeZone: _instanceZone);
   }
 
+  Future<void> deleteItem(String id) async {
+    final result = await _api.delete(_path(id));
+    if (result['ok'] != true) {
+      throw const FormatException('Invalid deletion response');
+    }
+  }
+
   /// 新建提醒，返回更新后的事项。
   Future<AgendaItem> addReminder(
     String itemId, {

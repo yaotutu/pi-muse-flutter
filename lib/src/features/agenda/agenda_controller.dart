@@ -253,6 +253,12 @@ class AgendaController extends ChangeNotifier {
   Future<AgendaItem?> setCompleted(AgendaItem item, bool completed) =>
       _write(() => _client.update(item.id, completed: completed));
 
+  Future<bool> deleteItem(String id) => _performWrite(() async {
+    await _client.deleteItem(id);
+    if (!_disposed) _items = _items.where((item) => item.id != id).toList();
+    return true;
+  }, onFailure: false);
+
   /// 新建提醒。
   Future<AgendaItem?> addReminder(
     String itemId, {
@@ -302,17 +308,26 @@ class AgendaController extends ChangeNotifier {
   /// 执行写操作。
   ///
   /// 结果不确定时不重发写请求，改为回读权威状态并提示用户核对。
-  Future<AgendaItem?> _write(Future<AgendaItem> Function() action) async {
+  Future<AgendaItem?> _write(Future<AgendaItem> Function() action) =>
+      _performWrite<AgendaItem?>(() async {
+        final item = await action();
+        if (!_disposed) _apply(item);
+        return item;
+      }, onFailure: null);
+
+  Future<T> _performWrite<T>(
+    Future<T> Function() action, {
+    required T onFailure,
+  }) async {
     try {
       final item = await action();
       if (_disposed) return item;
       notice = null;
-      _apply(item);
       _notify();
       unawaited(refresh());
       return item;
     } catch (failure) {
-      if (_disposed) return null;
+      if (_disposed) return onFailure;
       if (isAmbiguousAgendaFailure(failure)) {
         notice = '操作结果未确认，已刷新最新状态，请核对后再操作';
         await refresh();
@@ -320,7 +335,7 @@ class AgendaController extends ChangeNotifier {
         notice = agendaErrorMessage(failure);
         _notify();
       }
-      return null;
+      return onFailure;
     }
   }
 

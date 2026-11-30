@@ -1,8 +1,10 @@
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 import 'agenda_calendar.dart';
 import 'agenda_calendar_view.dart';
 import 'agenda_controller.dart';
+import 'agenda_delete_dialog.dart';
 import 'agenda_models.dart';
 
 /// 日视图按时间点排序，周和月视图按自然日合并同一事项的标记。
@@ -62,7 +64,7 @@ class AgendaList extends StatelessWidget {
         physics: _physics,
         padding: _padding,
         itemCount: items.length,
-        separatorBuilder: (_, _) => const Divider(height: 1, indent: 56),
+        separatorBuilder: (_, _) => const Divider(height: 1, indent: 16),
         itemBuilder: (context, index) => _tile(items[index]),
       );
     }
@@ -150,9 +152,11 @@ class AgendaList extends StatelessWidget {
       children: [
         _heading(context, header),
         if (allDay.isNotEmpty) _heading(context, '全天'),
-        for (final entry in allDay) _tile(entry.item, points: [entry.point]),
+        for (final (index, entry) in allDay.indexed)
+          _tile(entry.item, points: [entry.point], occurrence: index),
         if (timed.isNotEmpty) _heading(context, '按时间'),
-        for (final entry in timed) _tile(entry.item, points: [entry.point]),
+        for (final (index, entry) in timed.indexed)
+          _tile(entry.item, points: [entry.point], occurrence: index),
       ],
     );
   }
@@ -191,30 +195,101 @@ class AgendaList extends StatelessWidget {
     ],
   );
 
-  Widget _tile(AgendaItem item, {List<AgendaDayPoint>? points}) =>
-      _AgendaItemTile(
-        item: item,
-        points: points,
-        onOpen: () => onOpen(item),
-        onToggleCompleted: (value) => agenda.setCompleted(item, value),
-        onTogglePinned: () => agenda.setPinned(item, !item.pinned),
-      );
+  Widget _tile(
+    AgendaItem item, {
+    List<AgendaDayPoint>? points,
+    int? occurrence,
+  }) => _AgendaItemTile(
+    key: ValueKey((
+      item.id,
+      points?.firstOrNull?.kind,
+      points?.firstOrNull?.time,
+      occurrence,
+    )),
+    item: item,
+    points: points,
+    agenda: agenda,
+    onOpen: () => onOpen(item),
+    onTogglePinned: () => agenda.setPinned(item, !item.pinned),
+  );
 }
 
-class _AgendaItemTile extends StatelessWidget {
+class _AgendaItemTile extends StatefulWidget {
   const _AgendaItemTile({
+    super.key,
     required this.item,
     required this.points,
     required this.onOpen,
-    required this.onToggleCompleted,
+    required this.agenda,
     required this.onTogglePinned,
   });
 
   final AgendaItem item;
   final List<AgendaDayPoint>? points;
   final VoidCallback onOpen;
-  final ValueChanged<bool> onToggleCompleted;
+  final AgendaController agenda;
   final VoidCallback onTogglePinned;
+
+  @override
+  State<_AgendaItemTile> createState() => _AgendaItemTileState();
+}
+
+class _AgendaItemTileState extends State<_AgendaItemTile> {
+  static const _actionWidth = 144.0;
+  double _offset = 0;
+  bool _dragging = false;
+  bool _busy = false;
+
+  AgendaItem get item => widget.item;
+  String get _completionLabel => item.completed ? '恢复为未完成' : '标记完成';
+
+  void _close() {
+    if (_offset != 0) setState(() => _offset = 0);
+  }
+
+  Future<void> _act({required bool delete}) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _offset = 0;
+    });
+    try {
+      final agenda = widget.agenda;
+      final target = item;
+      if (delete) {
+        if (!await confirmAgendaDeletion(context, target) || !mounted) return;
+        await agenda.deleteItem(target.id);
+      } else {
+        await agenda.setCompleted(target, !target.completed);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _action({
+    required bool delete,
+    required Color background,
+    required Color foreground,
+  }) => SizedBox(
+    width: _actionWidth,
+    child: TextButton.icon(
+      onPressed: _busy ? null : () => _act(delete: delete),
+      style: TextButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        shape: const RoundedRectangleBorder(),
+      ),
+      icon: Icon(
+        delete
+            ? Icons.delete_outline
+            : item.completed
+            ? Icons.undo
+            : Icons.check,
+      ),
+      label: Text(delete ? '删除' : _completionLabel),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -223,16 +298,10 @@ class _AgendaItemTile extends StatelessWidget {
     final style = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
-    final datePoints = points;
+    final datePoints = widget.points;
     final details = datePoints == null ? _details(context) : const <String>[];
     final notes = item.notes?.trim();
-    return ListTile(
-      leading: Checkbox(
-        value: item.completed,
-        onChanged: (value) {
-          if (value != null) onToggleCompleted(value);
-        },
-      ),
+    final tile = ListTile(
       title: Text(
         item.title,
         maxLines: 2,
@@ -287,9 +356,83 @@ class _AgendaItemTile extends StatelessWidget {
           size: 20,
           color: item.pinned ? colors.primary : colors.onSurfaceVariant,
         ),
-        onPressed: onTogglePinned,
+        onPressed: widget.onTogglePinned,
       ),
-      onTap: onOpen,
+      onTap: () {
+        if (_offset != 0) {
+          _close();
+        } else {
+          widget.onOpen();
+        }
+      },
+    );
+    return TapRegion(
+      onTapOutside: (_) => _close(),
+      child: GestureDetector(
+        onHorizontalDragStart: _busy
+            ? null
+            : (_) => setState(() => _dragging = true),
+        onHorizontalDragUpdate: _busy
+            ? null
+            : (details) => setState(() {
+                _offset = (_offset + details.delta.dx).clamp(
+                  -_actionWidth,
+                  _actionWidth,
+                );
+              }),
+        onHorizontalDragEnd: _busy
+            ? null
+            : (_) => setState(() {
+                _dragging = false;
+                _offset = _offset.abs() >= _actionWidth / 3
+                    ? _offset.sign * _actionWidth
+                    : 0;
+              }),
+        onHorizontalDragCancel: () => setState(() {
+          _dragging = false;
+          _offset = 0;
+        }),
+        child: ClipRect(
+          child: Stack(
+            children: [
+              if (_offset != 0)
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  left: _offset > 0 ? 0 : null,
+                  right: _offset < 0 ? 0 : null,
+                  child: _action(
+                    delete: _offset < 0,
+                    background: _offset < 0
+                        ? colors.errorContainer
+                        : colors.secondaryContainer,
+                    foreground: _offset < 0
+                        ? colors.onErrorContainer
+                        : colors.onSecondaryContainer,
+                  ),
+                ),
+              AnimatedContainer(
+                duration: _dragging
+                    ? Duration.zero
+                    : const Duration(milliseconds: 160),
+                transform: Matrix4.translationValues(_offset, 0, 0),
+                child: Semantics(
+                  customSemanticsActions: {
+                    CustomSemanticsAction(label: _completionLabel): () =>
+                        _act(delete: false),
+                    const CustomSemanticsAction(label: '删除事项'): () =>
+                        _act(delete: true),
+                  },
+                  child: Material(
+                    color: theme.scaffoldBackgroundColor,
+                    child: tile,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

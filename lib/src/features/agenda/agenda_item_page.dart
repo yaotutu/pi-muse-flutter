@@ -6,6 +6,7 @@ import '../../network/api.dart';
 import '../../shared/window_size.dart';
 import 'agenda_client.dart';
 import 'agenda_controller.dart';
+import 'agenda_delete_dialog.dart';
 import 'agenda_models.dart';
 
 /// 事项详情页。新建和编辑共用，编辑时按 ID 回读服务端保存的事实。
@@ -299,6 +300,23 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
     _scheduleReminderRefresh(updated);
   }
 
+  Future<void> _delete(AgendaItem item) async {
+    if (!await confirmAgendaDeletion(context, item) || !mounted || _saving) {
+      return;
+    }
+    setState(() => _saving = true);
+    final deleted = await widget.agenda.deleteItem(item.id);
+    if (!mounted) return;
+    if (deleted) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _saving = false;
+        _error = widget.agenda.notice;
+      });
+    }
+  }
+
   Future<void> _togglePinned() async {
     final item = _item;
     if (item == null) return;
@@ -382,7 +400,12 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
       appBar: AppBar(
         title: Text(_creating ? '新建事项' : '事项详情'),
         actions: [
-          if (item != null && _readError == null)
+          if (item != null && readError == null) ...[
+            IconButton(
+              tooltip: '删除事项',
+              onPressed: _saving ? null : () => _delete(item),
+              icon: const Icon(Icons.delete_outline),
+            ),
             IconButton(
               tooltip: item.pinned ? '取消置顶' : '置顶',
               icon: Icon(
@@ -390,6 +413,7 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
               ),
               onPressed: _togglePinned,
             ),
+          ],
         ],
       ),
       body: SafeArea(
