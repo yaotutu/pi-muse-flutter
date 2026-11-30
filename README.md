@@ -42,6 +42,10 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 操作步骤见 [Pi Muse 用户手册：日程、待办与提醒](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/agenda.md)，客户端实现约定见 [docs/agenda-client.md](docs/agenda-client.md)。
 
+### 浏览器接管
+
+服务端启用浏览器后，聊天顶部会显示「浏览器操控」。助手请求人工接管时，聊天中会显示原因及「打开操控页」。在系统浏览器里完成操作后，点「我已完成」，再返回 Pi Muse。
+
 ### 本地开发
 
 使用 [CI 声明的 Flutter 版本](.github/workflows/ci.yml)、JDK 17 和 Android SDK；运行应用时需要 Android 设备或模拟器。在本目录执行：
@@ -101,6 +105,10 @@ Open 日程 (Agenda) to see the current week in a single pane or the current mon
 - When the server supports chat references, you can tap a completed or unfinished item’s name in an agenda reply to preview it in the chat. Tap 查看详情 (View details) to open the item page. After saving an item, you can also open it with 查看事项 (View item) or 修改时间 (Edit time) on the receipt card.
 
 See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/agenda.md) for the steps and [docs/agenda-client.md](docs/agenda-client.md) for the client implementation rules.
+
+### Browser handoff
+
+When the server enables its browser, Chat shows a browser control button. If the assistant requests a handoff, Chat shows the reason and an action to open the viewer. Finish in the system browser, tap 「我已完成」 (Done), and return to Pi Muse.
 
 ### Local development
 

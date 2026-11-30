@@ -18,6 +18,7 @@ class _FileApi extends MuseApi {
 
   @override
   Future<Json> get(String path, {Map<String, String>? query}) async {
+    if (path == '/api/browser/status') return {'enabled': false};
     final target = query!['path']!;
     requests.add((path, target));
     if (path == workspaceFileContentPath) {

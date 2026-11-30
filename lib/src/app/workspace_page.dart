@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/agenda/agenda.dart';
 import '../features/app-update/app_update.dart';
 import '../features/appearance/appearance.dart';
+import '../features/browser/browser_controls.dart';
 import '../features/chat/chat_controller.dart';
 import '../features/chat/chat_page.dart';
 import '../features/chat/runs/session_schedules_tab.dart';
@@ -228,13 +229,19 @@ class _WorkspacePageState extends State<WorkspacePage> {
                   offstage: !onChat,
                   child: TickerMode(
                     enabled: onChat,
-                    child: ChatPage(
-                      chat: widget.chat,
-                      compact: keyboardVisible,
-                      navigationLeading: _chatNavigation(layout),
-                      onReconnect: () => _openConnection(layout),
-                      onOpenAgendaItem: _openAgendaReceipt,
-                      businessRefNavigator: _businessRefNavigator,
+                    child: BrowserControls(
+                      api: widget.api,
+                      events: widget.events,
+                      builder: (action, handoff) => ChatPage(
+                        chat: widget.chat,
+                        compact: keyboardVisible,
+                        navigationLeading: _chatNavigation(layout),
+                        onReconnect: () => _openConnection(layout),
+                        onOpenAgendaItem: _openAgendaReceipt,
+                        businessRefNavigator: _businessRefNavigator,
+                        headerAction: action,
+                        notice: handoff,
+                      ),
                     ),
                   ),
                 ),

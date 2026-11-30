@@ -46,6 +46,7 @@ class _FakeMcpApi extends MuseApi {
 
   @override
   Future<Json> get(String path, {Map<String, String>? query}) async {
+    if (path == '/api/browser/status') return {'enabled': false};
     calls.add(('GET', path, null));
     if (path == '/api/mcp/servers') {
       if (failOverviewRead) throw const ApiException(503);

@@ -89,6 +89,7 @@ class _FakeSubagentsApi extends MuseApi {
 
   @override
   Future<Json> get(String path, {Map<String, String>? query}) async {
+    if (path == '/api/browser/status') return {'enabled': false};
     if (path == '/api/subagents') {
       final snapshot = {
         'subagents': [_smsSummary(), _habitsSummary()],

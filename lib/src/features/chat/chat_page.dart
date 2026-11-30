@@ -14,6 +14,8 @@ class ChatPage extends StatefulWidget {
     required this.chat,
     required this.onReconnect,
     this.navigationLeading,
+    this.headerAction,
+    this.notice,
     this.compact = false,
     this.onOpenAgendaItem,
     this.businessRefNavigator,
@@ -22,6 +24,8 @@ class ChatPage extends StatefulWidget {
   final ChatController chat;
   final VoidCallback onReconnect;
   final Widget? navigationLeading;
+  final Widget? headerAction;
+  final Widget? notice;
   final bool compact;
 
   /// 打开日程里的某个事项。
@@ -216,6 +220,7 @@ class _ChatPageState extends State<ChatPage> {
             title: _ChatTitle(title: title, activity: activity),
             centerTitle: false,
             actions: [
+              ?widget.headerAction,
               SizedBox(
                 width: kToolbarHeight,
                 child: Center(
@@ -238,6 +243,7 @@ class _ChatPageState extends State<ChatPage> {
                 constraints: const BoxConstraints(maxWidth: 768),
                 child: Column(
                   children: [
+                    ?widget.notice,
                     if (hasApproval)
                       MaterialBanner(
                         content: Semantics(

@@ -8,6 +8,8 @@ import 'package:pi_muse_flutter/src/features/chat/chat_controller.dart';
 import 'package:pi_muse_flutter/src/features/chat/chat_attachment.dart';
 
 class _Transport implements MuseApi {
+  @override
+  final origin = Uri.parse('http://localhost');
   final stream = StreamController<SseFrame>();
   final runStreams = [StreamController<SseFrame>()];
   StreamController<SseFrame> get runStream => runStreams.first;

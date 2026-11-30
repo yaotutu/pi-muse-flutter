@@ -31,6 +31,8 @@ class MuseApi {
 
   final Uri _base;
   final String? _token;
+
+  Uri get origin => _base;
   final _client = HttpClient()..connectionTimeout = _connectTimeout;
 
   Future<Json> get(String path, {Map<String, String>? query}) =>
