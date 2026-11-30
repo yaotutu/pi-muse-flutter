@@ -98,7 +98,10 @@ class SettingsPage extends StatelessWidget {
         section: SettingsSection.schedules,
         icon: Icons.schedule_outlined,
         label: '定时任务',
-        builder: build,
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('定时任务')),
+          body: SafeArea(top: false, child: build(context)),
+        ),
         enabled: !connectionExpired,
       ),
     if (updates case final controller?)
