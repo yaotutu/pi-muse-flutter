@@ -15,7 +15,7 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 操作说明统一在 [Pi Muse 用户手册](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/index.md) 维护：
 
 - [对话、会话与短信同步](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/conversations-and-agents.md)
-- [定时任务](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/scheduled-tasks.md)可在「会话详情 → 定时任务」查看，列表按当前会话显示。到点后的后台执行可在「执行记录」查看，聊天可以同时进行。
+- [定时任务](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/scheduled-tasks.md)可在「会话详情 → 定时任务」查看，列表按当前会话显示。到点后的后台执行可在「执行记录」查看，聊天可以同时进行。在「设置 → 定时任务」可查看工作区全部排期，包括可从原事项修改的日程提醒与只读系统任务。
 - [日程、待办与提醒](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/agenda.md)
 - [附件、工作区文件与审批](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/files-and-approvals.md)
 - [外观、连接、MCP 与应用更新](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/profile-and-settings.md)
@@ -66,7 +66,7 @@ The Pi Muse Flutter client for Android connects to a self-hosted [Pi Muse server
 The [Pi Muse user manual](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/index.md) is the source for usage instructions:
 
 - [Chat, sessions, and SMS sync](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/conversations-and-agents.md)
-- [Scheduled tasks](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/scheduled-tasks.md) for the current conversation appear under 会话详情 → 定时任务 (Session details → Scheduled tasks). Background runs appear in the execution history while chat remains available.
+- [Scheduled tasks](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/scheduled-tasks.md) for the current conversation appear under 会话详情 → 定时任务 (Session details → Scheduled tasks). Background runs appear in the execution history while chat remains available. Settings → Scheduled tasks lists workspace schedules, including agenda reminders and read-only system schedules.
 - [Agenda, to-dos, and reminders](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/agenda.md)
 - [Attachments, workspace files, and approvals](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/files-and-approvals.md)
 - [Appearance, connection, MCP, and app updates](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/profile-and-settings.md)

@@ -18,6 +18,7 @@ enum SettingsSection {
   subagents,
   smsSync,
   updates,
+  schedules,
 }
 
 typedef _SettingsEntry = ({
@@ -40,6 +41,7 @@ class SettingsPage extends StatelessWidget {
     required this.connectionBuilder,
     required this.appearance,
     required this.updates,
+    this.schedulesBuilder,
   });
 
   final WorkspaceLayout layout;
@@ -51,6 +53,7 @@ class SettingsPage extends StatelessWidget {
   final WidgetBuilder connectionBuilder;
   final AppearanceSettings appearance;
   final AppUpdateController? updates;
+  final WidgetBuilder? schedulesBuilder;
 
   List<_SettingsEntry> get _entries => [
     (
@@ -90,6 +93,14 @@ class SettingsPage extends StatelessWidget {
             SmsSyncPage(api: api, connectionUsesHttp: connectionUsesHttp),
         enabled: true,
       ),
+    if (schedulesBuilder case final build?)
+      (
+        section: SettingsSection.schedules,
+        icon: Icons.schedule_outlined,
+        label: '定时任务',
+        builder: build,
+        enabled: !connectionExpired,
+      ),
     if (updates case final controller?)
       (
         section: SettingsSection.updates,
@@ -115,7 +126,8 @@ class SettingsPage extends StatelessWidget {
       final group = switch (entry.section) {
         SettingsSection.appearance ||
         SettingsSection.connection ||
-        SettingsSection.updates => '应用与连接',
+        SettingsSection.updates ||
+        SettingsSection.schedules => '应用与连接',
         SettingsSection.mcp ||
         SettingsSection.subagents ||
         SettingsSection.smsSync => '扩展与同步',

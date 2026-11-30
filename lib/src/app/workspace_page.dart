@@ -5,6 +5,7 @@ import '../features/app-update/app_update.dart';
 import '../features/appearance/appearance.dart';
 import '../features/chat/chat_controller.dart';
 import '../features/chat/chat_page.dart';
+import '../features/chat/runs/session_schedules_tab.dart';
 import '../features/chat/session_panel.dart';
 import '../features/workspace-files/workspace_files.dart';
 import '../features/workspace-files/workspace_files_page.dart';
@@ -114,9 +115,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
       });
       return;
     }
-    Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
   }
 
   Widget _sessionPanel(BuildContext context, {bool inDrawer = false}) {
@@ -202,9 +202,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
         body: KeyedSubtree(
           key: _contentKey,
           child: AppBarTheme(
-            data: AppBarTheme.of(
-              context,
-            ).copyWith(toolbarHeight: layout.toolbarHeight),
+            data: AppBarTheme.of(context)
+                .copyWith(toolbarHeight: layout.toolbarHeight),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -253,6 +252,15 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       connectionBuilder: widget.connectionBuilder,
                       appearance: widget.appearance,
                       updates: widget.updates,
+                      schedulesBuilder: (context) => SessionSchedulesTab(
+                        chat: widget.chat,
+                        onOpenAgenda: (id) => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                AgendaItemPage(agenda: _agenda, itemId: id),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
               ],

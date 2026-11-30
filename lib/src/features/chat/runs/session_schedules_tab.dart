@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../network/api.dart';
+import '../../../shared/workspace_events.dart';
 import '../chat_controller.dart';
 import 'execution_display.dart';
 
@@ -9,11 +11,13 @@ class SessionSchedulesTab extends StatefulWidget {
   const SessionSchedulesTab({
     super.key,
     required this.chat,
-    required this.sessionId,
+    this.sessionId,
+    this.onOpenAgenda,
   });
 
   final ChatController chat;
-  final String sessionId;
+  final String? sessionId;
+  final ValueChanged<String>? onOpenAgenda;
 
   @override
   State<SessionSchedulesTab> createState() => SessionSchedulesTabState();
@@ -27,6 +31,7 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
   bool _loaded = false;
   bool _wasSynced = false;
   int _request = 0;
+  StreamSubscription<WorkspaceEvent>? _events;
 
   @override
   bool get wantKeepAlive => true;
@@ -35,12 +40,21 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
   void initState() {
     super.initState();
     widget.chat.addListener(_onChange);
+    _events = widget.chat.workspaceEvents.listen((event) {
+      if (event.name == 'schedules_updated' ||
+          (widget.sessionId == null &&
+              (event.name == 'agenda_updated' ||
+                  event.name == 'subagent_updated'))) {
+        unawaited(_load());
+      }
+    });
     _onChange();
   }
 
   @override
   void dispose() {
     widget.chat.removeListener(_onChange);
+    unawaited(_events?.cancel());
     super.dispose();
   }
 
@@ -69,12 +83,15 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
     });
     try {
       final result = await widget.chat.readExecution(
-        '/api/jobs',
-        query: {'sessionId': widget.sessionId},
+        widget.sessionId == null ? '/api/schedules' : '/api/jobs',
+        query: {'sessionId': ?widget.sessionId},
       );
       if (!mounted || request != _request) return;
       setState(() {
-        _jobs = (result['jobs'] as List? ?? const []).cast<Json>();
+        _jobs = [
+          ...((result['jobs'] as List? ?? const []).cast<Json>()),
+          ...((result['managed'] as List? ?? const []).cast<Json>()),
+        ];
         _loaded = true;
       });
     } catch (_) {
@@ -142,10 +159,104 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
     );
   }
 
+  Future<void> _editUserJob(Json job) async {
+    var prompt = job['prompt'] as String;
+    var time = job['at'] as String;
+    final updates = await showDialog<Json>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('编辑定时任务'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: prompt,
+                maxLength: 2000,
+                onChanged: (value) => prompt = value,
+                decoration: const InputDecoration(labelText: '任务内容'),
+              ),
+              TextFormField(
+                initialValue: time,
+                onChanged: (value) => time = value,
+                decoration: InputDecoration(
+                  labelText: job['daily'] == true
+                      ? '每日时刻（HH:mm）'
+                      : '执行时刻（带时区的 ISO 8601）',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, <String, dynamic>{
+              'prompt': prompt,
+              'at': time,
+            }),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || updates == null) return;
+    try {
+      await widget.chat.api.patch(
+        '/api/jobs/${Uri.encodeComponent(job['id'] as String)}',
+        updates,
+      );
+      if (mounted) await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('修改失败，请检查任务内容和时间')));
+      }
+    }
+  }
+
   Widget _buildJobCard(Json job) {
     final title =
         executionText(job['title']) ?? executionText(job['prompt']) ?? '定时任务';
     final status = executionText(job['status']);
+    if (job['source'] == 'system') {
+      final lastRun = job['lastRun'] as Json?;
+      final lastRunAt = _formatScheduleTime(lastRun?['at']);
+      final runStatus = executionText(lastRun?['status']);
+      return _ScheduleItemCard(
+        title: title,
+        status: null,
+        subtitle: job['enabled'] == true ? '系统 · 只读 · 已启用' : '系统 · 只读 · 已停用',
+        detail: [
+          ?executionText(job['description']),
+          if (lastRunAt != null)
+            '最近执行 $lastRunAt · ${_scheduleStatusLabel(runStatus == 'completed' ? 'succeeded' : runStatus)}',
+        ].join('\n'),
+      );
+    }
+    if (job['source'] == 'agenda') {
+      final itemId = job['itemId'] as String;
+      final when = _formatScheduleTime(job['fireAt']);
+      return _ScheduleItemCard(
+        title: title,
+        status: switch (status) {
+          'pending' => 'scheduled',
+          'triggered' => 'succeeded',
+          _ => 'cancelled',
+        },
+        subtitle: '来自日程 · $when',
+        action: job['access'] == 'open_source' && widget.onOpenAgenda != null
+            ? TextButton(
+                onPressed: () => widget.onOpenAgenda!(itemId),
+                child: const Text('打开日程'),
+              )
+            : null,
+      );
+    }
     final at = executionText(job['at']);
     final daily = job['daily'] == true;
     final nextRunAt = _formatScheduleTime(job['nextRunAt']);
@@ -159,9 +270,15 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
     return _ScheduleItemCard(
       title: title,
       status: status,
-      subtitle: scheduleParts.isEmpty ? null : scheduleParts.join(' · '),
+      subtitle: ['用户创建', ...scheduleParts].join(' · '),
       detail: error ?? lastResult,
       detailIsError: error != null,
+      action: job['access'] == 'editable'
+          ? TextButton(
+              onPressed: () => _editUserJob(job),
+              child: const Text('编辑'),
+            )
+          : null,
     );
   }
 }
@@ -173,6 +290,7 @@ class _ScheduleItemCard extends StatelessWidget {
     this.subtitle,
     this.detail,
     this.detailIsError = false,
+    this.action,
   });
 
   final String title;
@@ -180,6 +298,7 @@ class _ScheduleItemCard extends StatelessWidget {
   final String? subtitle;
   final String? detail;
   final bool detailIsError;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -272,6 +391,7 @@ class _ScheduleItemCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                ?action,
               ],
             ),
           ),

@@ -186,7 +186,12 @@ void main() {
     );
     expect(unavailable.enabled, isFalse);
     expect(unavailable.onTap, isNull);
-    expect(find.text('服务器连接已失效'), findsNWidgets(2));
+    final schedules = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '定时任务'),
+    );
+    expect(schedules.enabled, isFalse);
+    expect(schedules.onTap, isNull);
+    expect(find.text('服务器连接已失效'), findsNWidgets(3));
     await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
     expect(find.text('主题模式'), findsOneWidget);
