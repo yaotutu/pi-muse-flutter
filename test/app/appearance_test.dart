@@ -76,51 +76,48 @@ void main() {
     },
   );
 
-  test(
-    'appearance restores stable palette and theme mode IDs, falling back independently',
-    () async {
-      for (final (id, modeId, expectedPalette, expectedMode) in [
-        ('warm-brown', 'light', MusePalette.warmBrown, ThemeMode.light),
-        ('forest', 'dark', MusePalette.forest, ThemeMode.dark),
-        ('violet', 'system', MusePalette.violet, ThemeMode.system),
-        ('future-palette', 'future-mode', MusePalette.system, ThemeMode.system),
-        (null, null, MusePalette.system, ThemeMode.system),
-      ]) {
-        final settings = AppearanceSettings(
-          readPalette: () async => id,
-          writePalette: (_) async => fail('Restore must not write'),
-          readThemeMode: () async => modeId,
-          writeThemeMode: (_) async => fail('Restore must not write'),
-        );
-        addTearDown(settings.dispose);
-        await settings.restore();
-        expect(settings.palette, expectedPalette);
-        expect(settings.themeMode, expectedMode);
-      }
-
-      final broken = AppearanceSettings(
-        readPalette: () async => throw StateError('unavailable'),
+  test('appearance restores stable palette and theme mode IDs, falling back independently', () async {
+    for (final (id, modeId, expectedPalette, expectedMode) in [
+      ('warm-brown', 'light', MusePalette.warmBrown, ThemeMode.light),
+      ('forest', 'dark', MusePalette.forest, ThemeMode.dark),
+      ('violet', 'system', MusePalette.violet, ThemeMode.system),
+      ('future-palette', 'future-mode', MusePalette.system, ThemeMode.system),
+      (null, null, MusePalette.system, ThemeMode.system),
+    ]) {
+      final settings = AppearanceSettings(
+        readPalette: () async => id,
         writePalette: (_) async => fail('Restore must not write'),
-        readThemeMode: () async => 'light',
+        readThemeMode: () async => modeId,
         writeThemeMode: (_) async => fail('Restore must not write'),
       );
-      addTearDown(broken.dispose);
-      await broken.restore();
-      expect(broken.palette, MusePalette.system);
-      expect(broken.themeMode, ThemeMode.light);
+      addTearDown(settings.dispose);
+      await settings.restore();
+      expect(settings.palette, expectedPalette);
+      expect(settings.themeMode, expectedMode);
+    }
 
-      final brokenMode = AppearanceSettings(
-        readPalette: () async => 'warm-brown',
-        writePalette: (_) async => fail('Restore must not write'),
-        readThemeMode: () async => throw StateError('unavailable'),
-        writeThemeMode: (_) async => fail('Restore must not write'),
-      );
-      addTearDown(brokenMode.dispose);
-      await brokenMode.restore();
-      expect(brokenMode.palette, MusePalette.warmBrown);
-      expect(brokenMode.themeMode, ThemeMode.system);
-    },
-  );
+    final broken = AppearanceSettings(
+      readPalette: () async => throw StateError('unavailable'),
+      writePalette: (_) async => fail('Restore must not write'),
+      readThemeMode: () async => 'light',
+      writeThemeMode: (_) async => fail('Restore must not write'),
+    );
+    addTearDown(broken.dispose);
+    await broken.restore();
+    expect(broken.palette, MusePalette.system);
+    expect(broken.themeMode, ThemeMode.light);
+
+    final brokenMode = AppearanceSettings(
+      readPalette: () async => 'warm-brown',
+      writePalette: (_) async => fail('Restore must not write'),
+      readThemeMode: () async => throw StateError('unavailable'),
+      writeThemeMode: (_) async => fail('Restore must not write'),
+    );
+    addTearDown(brokenMode.dispose);
+    await brokenMode.restore();
+    expect(brokenMode.palette, MusePalette.warmBrown);
+    expect(brokenMode.themeMode, ThemeMode.system);
+  });
 
   testWidgets(
     'failed saving reverts palette and theme mode and exposes the error on the same route',
@@ -211,7 +208,7 @@ void main() {
       );
       final chatFinder = find.byType(ChatPage);
       final chatState = tester.state(chatFinder);
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.text('更多'));
       await tester.pumpAndSettle();
       expect(find.text('服务器连接'), findsOneWidget);
       await tester.tap(find.text('外观'));

@@ -4,6 +4,7 @@ import '../features/agenda/agenda.dart';
 import '../features/app-update/app_update.dart';
 import '../features/appearance/appearance.dart';
 import '../features/browser/browser_controls.dart';
+import '../features/notifications/notifications.dart';
 import '../features/chat/chat_controller.dart';
 import '../features/chat/chat_page.dart';
 import '../features/chat/runs/session_schedules_tab.dart';
@@ -130,9 +131,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
       });
       return;
     }
-    Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
   }
 
   Widget _sessionPanel(BuildContext context, {bool inDrawer = false}) {
@@ -218,86 +218,93 @@ class _WorkspacePageState extends State<WorkspacePage> {
         body: KeyedSubtree(
           key: _contentKey,
           child: AppBarTheme(
-            data: AppBarTheme.of(
-              context,
-            ).copyWith(toolbarHeight: layout.toolbarHeight),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // 聊天页始终保留在树上，切到日程时草稿和阅读位置都不会丢。
-                Offstage(
-                  offstage: !onChat,
-                  child: TickerMode(
-                    enabled: onChat,
-                    child: BrowserControls(
-                      api: widget.api,
-                      events: widget.events,
-                      builder: (action, handoff) => ChatPage(
+            data: AppBarTheme.of(context)
+                .copyWith(toolbarHeight: layout.toolbarHeight),
+            child: BrowserControls(
+              api: widget.api,
+              events: widget.events,
+              builder: (openBrowser, handoff) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  // 聊天页始终保留在树上，切到日程时草稿和阅读位置都不会丢。
+                  Offstage(
+                    offstage: !onChat,
+                    child: TickerMode(
+                      enabled: onChat,
+                      child: ChatPage(
                         chat: widget.chat,
                         compact: keyboardVisible,
                         navigationLeading: _chatNavigation(layout),
                         onReconnect: () => _openConnection(layout),
                         onOpenAgendaItem: _openAgendaReceipt,
                         businessRefNavigator: _businessRefNavigator,
-                        headerAction: action,
+                        headerAction: NotificationsButton(
+                          api: widget.api,
+                          events: widget.events,
+                          onOpenAgenda: (id) => _openAgendaReceipt(id, false),
+                        ),
                         notice: handoff,
                       ),
                     ),
                   ),
-                ),
-                if (_agendaBuilt)
-                  Offstage(
-                    offstage: _destination != WorkspaceDestination.agenda,
-                    child: TickerMode(
-                      enabled: _destination == WorkspaceDestination.agenda,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => AgendaPage(
-                          agenda: _agenda,
-                          keyboardVisible: keyboardVisible,
-                          showCalendarPane:
-                              layout.useSplitPane &&
-                              constraints.maxWidth >= 680,
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_healthBuilt)
-                  Offstage(
-                    offstage: _destination != WorkspaceDestination.health,
-                    child: TickerMode(
-                      enabled: _destination == WorkspaceDestination.health,
-                      child: HealthPage(
-                        store: _health,
-                        active: _destination == WorkspaceDestination.health,
-                      ),
-                    ),
-                  ),
-                if (_destination == WorkspaceDestination.settings)
-                  ListenableBuilder(
-                    listenable: widget.chat,
-                    builder: (_, _) => SettingsPage(
-                      layout: layout,
-                      selected: _settingsSection,
-                      onSelected: (section) =>
-                          setState(() => _settingsSection = section),
-                      api: widget.api,
-                      connectionExpired: widget.chat.expired,
-                      connectionUsesHttp: widget.connectionUsesHttp,
-                      connectionBuilder: widget.connectionBuilder,
-                      appearance: widget.appearance,
-                      updates: widget.updates,
-                      schedulesBuilder: (context) => SessionSchedulesTab(
-                        chat: widget.chat,
-                        onOpenAgenda: (id) => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                AgendaItemPage(agenda: _agenda, itemId: id),
+                  if (_agendaBuilt)
+                    Offstage(
+                      offstage: _destination != WorkspaceDestination.agenda,
+                      child: TickerMode(
+                        enabled: _destination == WorkspaceDestination.agenda,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => AgendaPage(
+                            agenda: _agenda,
+                            keyboardVisible: keyboardVisible,
+                            showCalendarPane:
+                                layout.useSplitPane &&
+                                constraints.maxWidth >= 680,
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                  if (_healthBuilt)
+                    Offstage(
+                      offstage: _destination != WorkspaceDestination.health,
+                      child: TickerMode(
+                        enabled: _destination == WorkspaceDestination.health,
+                        child: HealthPage(
+                          store: _health,
+                          active: _destination == WorkspaceDestination.health,
+                        ),
+                      ),
+                    ),
+                  if (_destination == WorkspaceDestination.settings)
+                    ListenableBuilder(
+                      listenable: widget.chat,
+                      builder: (_, _) => SettingsPage(
+                        layout: layout,
+                        selected: _settingsSection,
+                        onSelected: (section) =>
+                            setState(() => _settingsSection = section),
+                        api: widget.api,
+                        connectionExpired: widget.chat.expired,
+                        connectionUsesHttp: widget.connectionUsesHttp,
+                        connectionBuilder: widget.connectionBuilder,
+                        appearance: widget.appearance,
+                        updates: widget.updates,
+                        onOpenBrowser: openBrowser,
+                        schedulesBuilder: (context) => SessionSchedulesTab(
+                          chat: widget.chat,
+                          onOpenAgenda: (id) => Navigator.of(context)
+                              .push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => AgendaItemPage(
+                                    agenda: _agenda,
+                                    itemId: id,
+                                  ),
+                                ),
+                              ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

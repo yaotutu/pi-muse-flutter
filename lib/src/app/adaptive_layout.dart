@@ -22,7 +22,7 @@ enum WorkspaceDestination {
   chat('聊天', Icons.chat_bubble_outline, Icons.chat_bubble),
   agenda('日程', Icons.event_note_outlined, Icons.event_note),
   health('健康', Icons.favorite_border, Icons.favorite),
-  settings('设置', Icons.settings_outlined, Icons.settings);
+  settings('更多', Icons.more_horiz, Icons.more_horiz);
 
   const WorkspaceDestination(this.label, this.icon, this.selectedIcon);
 

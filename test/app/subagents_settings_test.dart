@@ -331,7 +331,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.text('更多'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Subagent'));
       await tester.pumpAndSettle();

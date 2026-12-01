@@ -5,6 +5,7 @@ import 'package:pi_muse_flutter/src/app/workspace_page.dart';
 import 'package:pi_muse_flutter/src/features/appearance/appearance.dart';
 import 'package:pi_muse_flutter/src/features/chat/chat_controller.dart';
 import 'package:pi_muse_flutter/src/network/api.dart';
+
 import '../support/session_test_api.dart';
 
 void main() {
@@ -49,7 +50,7 @@ void main() {
       final position = tester.state<ScrollableState>(scrollable).position;
       position.jumpTo(300);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.text('更多'));
       await tester.pumpAndSettle();
       expect(find.text('外观'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
@@ -272,11 +273,11 @@ void main() {
     final destinations = tester.widget<NavigationBar>(bottom).destinations;
     expect(
       destinations.cast<NavigationDestination>().map((item) => item.label),
-      ['聊天', '日程', '健康', '设置'],
+      ['聊天', '日程', '健康', '更多'],
     );
     expect((destinations[1] as NavigationDestination).enabled, isTrue);
     expect((destinations[2] as NavigationDestination).enabled, isTrue);
-    await tester.tap(find.text('设置'));
+    await tester.tap(find.text('更多'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<NavigationBar>(bottom).selectedIndex,

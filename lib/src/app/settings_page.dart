@@ -43,6 +43,7 @@ class SettingsPage extends StatelessWidget {
     required this.appearance,
     required this.updates,
     this.schedulesBuilder,
+    this.onOpenBrowser,
   });
 
   final WorkspaceLayout layout;
@@ -55,6 +56,7 @@ class SettingsPage extends StatelessWidget {
   final AppearanceSettings appearance;
   final AppUpdateController? updates;
   final WidgetBuilder? schedulesBuilder;
+  final VoidCallback? onOpenBrowser;
 
   List<_SettingsEntry> get _entries => [
     (
@@ -129,19 +131,15 @@ class SettingsPage extends StatelessWidget {
       (entry) => entry.section == selected && entry.enabled,
       orElse: () => entries.first,
     );
-    final groups = <String, List<_SettingsEntry>>{};
-    for (final entry in entries) {
-      final group = switch (entry.section) {
-        SettingsSection.appearance ||
-        SettingsSection.connection ||
-        SettingsSection.updates ||
-        SettingsSection.schedules => '应用与连接',
-        SettingsSection.mcp ||
-        SettingsSection.subagents ||
-        SettingsSection.smsSync => '扩展与同步',
-      };
-      (groups[group] ??= []).add(entry);
-    }
+    final groups = {
+      if (schedulesBuilder != null || onOpenBrowser != null)
+        '工具': entries
+            .where((entry) => entry.section == SettingsSection.schedules)
+            .toList(),
+      '设置': entries
+          .where((entry) => entry.section != SettingsSection.schedules)
+          .toList(),
+    };
     final menuList = ListView(
       padding: EdgeInsets.fromLTRB(split ? 8 : 16, 8, split ? 8 : 16, 16),
       children: [
@@ -165,6 +163,12 @@ class SettingsPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (group.key == '工具' && onOpenBrowser != null)
+                  ListTile(
+                    leading: const Icon(Icons.language),
+                    title: const Text('共享浏览器'),
+                    onTap: onOpenBrowser,
+                  ),
                 for (final (index, entry) in group.value.indexed) ...[
                   if (!split && index > 0)
                     const Divider(height: 1, indent: 16, endIndent: 16),
@@ -202,7 +206,7 @@ class SettingsPage extends StatelessWidget {
     );
 
     final master = Scaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, title: const Text('设置')),
+      appBar: AppBar(automaticallyImplyLeading: false, title: const Text('更多')),
       body: SafeArea(
         top: false,
         child: split

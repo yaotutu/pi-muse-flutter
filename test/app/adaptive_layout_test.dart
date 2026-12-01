@@ -71,7 +71,7 @@ void main() {
       await tester.pumpWidget(buildApp(chat, appearance));
       final bar = find.byType(NavigationBar);
       expect(tester.getSize(bar).height, 64);
-      for (final label in ['聊天', '日程', '健康', '设置']) {
+      for (final label in ['聊天', '日程', '健康', '更多']) {
         final destination = find.widgetWithText(NavigationDestination, label);
         expect(
           tester.widget<NavigationDestination>(destination).enabled,
@@ -190,10 +190,10 @@ void main() {
     addTearDown(chat.dispose);
     addTearDown(appearance.dispose);
     await tester.pumpWidget(buildApp(chat, appearance));
-    await tester.tap(find.text('设置'));
+    await tester.tap(find.text('更多'));
     await tester.pumpAndSettle();
-    expect(find.text('应用与连接'), findsOneWidget);
-    expect(find.text('扩展与同步'), findsOneWidget);
+    expect(find.text('工具'), findsOneWidget);
+    expect(find.text('设置'), findsOneWidget);
     final unavailable = tester.widget<ListTile>(
       find.widgetWithText(ListTile, 'MCP 服务'),
     );
@@ -224,14 +224,14 @@ void main() {
       addTearDown(appearance.dispose);
 
       await tester.pumpWidget(buildApp(chat, appearance));
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.text('更多'));
       await tester.pumpAndSettle();
 
       // 起始侧导航常驻，设置目录与详情并排，直接展示默认详情页「外观」。
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.text('外观'), findsNWidgets(2));
       expect(find.byType(AppBar), findsNWidgets(2));
-      expect(tester.getRect(find.widgetWithText(AppBar, '设置')).bottom, 64);
+      expect(tester.getRect(find.widgetWithText(AppBar, '更多')).bottom, 64);
       expect(tester.getRect(find.widgetWithText(AppBar, '外观')).bottom, 64);
       expect(find.text('主题模式'), findsOneWidget);
       expect(find.text('配色'), findsOneWidget);
@@ -289,7 +289,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.text('更多'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('服务器连接'));
       await tester.pumpAndSettle();

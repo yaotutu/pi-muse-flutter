@@ -15,14 +15,14 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 操作说明统一在 [Pi Muse 用户手册](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/index.md) 维护：
 
 - [对话、会话与短信同步](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/conversations-and-agents.md)
-- [定时任务](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/scheduled-tasks.md)可在「会话详情 → 定时任务」查看，列表按当前会话显示。到点后的后台执行可在「执行记录」查看，聊天可以同时进行。在「设置 → 定时任务」可查看工作区全部排期，包括可从原事项修改的日程提醒与只读系统任务。
+- [定时任务](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/scheduled-tasks.md)可在「会话详情 → 定时任务」查看，列表按当前会话显示。到点后的后台执行可在「执行记录」查看，聊天可以同时进行。在「更多 → 定时任务」可查看工作区全部排期，包括可从原事项修改的日程提醒与只读系统任务。
 - [日程、待办与提醒](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/agenda.md)
 - [附件、工作区文件与审批](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/files-and-approvals.md)
 - [外观、连接、MCP 与应用更新](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/profile-and-settings.md)
 
 ### 界面
 
-应用按 Material 3 Expressive 的导航、颜色和主要操作布局设计。竖屏和窄窗使用底栏，宽横屏使用左侧导航轨，空间充足时展开会话、日程和设置的分栏。「设置 → 外观」可跟随 Android 壁纸主题或选用固定配色，并单独设置浅色或深色模式。
+应用按 Material 3 Expressive 的导航、颜色和主要操作布局设计。竖屏和窄窗使用底栏，宽横屏使用左侧导航轨，空间充足时展开会话、日程和设置的分栏。「更多 → 外观」可跟随 Android 壁纸主题或选用固定配色，并单独设置浅色或深色模式。
 
 ### 健康
 
@@ -42,9 +42,13 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 操作步骤见 [Pi Muse 用户手册：日程、待办与提醒](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/agenda.md)，客户端实现约定见 [docs/agenda-client.md](docs/agenda-client.md)。
 
+### 通知
+
+聊天顶部的铃铛汇总日程提醒和主动通知的定时任务结果。点开单条通知后标为已读。
+
 ### 浏览器接管
 
-服务端启用浏览器后，聊天顶部会显示「浏览器操控」。助手请求人工接管时，聊天中会显示原因及「打开操控页」。操控页在 Pi Muse 内打开。处理后点「我已完成」，再点「返回聊天」。
+服务端启用浏览器后，可从「更多 → 共享浏览器」主动打开操控页。助手请求人工接管时，聊天中会显示原因及「打开操控页」。操控页在 Pi Muse 内打开。处理后点「我已完成」，再点「返回聊天」。
 
 ### 本地开发
 
@@ -79,14 +83,14 @@ The Pi Muse Flutter client for Android connects to a self-hosted [Pi Muse server
 The [Pi Muse user manual](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/index.md) is the source for usage instructions:
 
 - [Chat, sessions, and SMS sync](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/conversations-and-agents.md)
-- [Scheduled tasks](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/scheduled-tasks.md) for the current conversation appear under 会话详情 → 定时任务 (Session details → Scheduled tasks). Background runs appear in the execution history while chat remains available. Settings → Scheduled tasks lists workspace schedules, including agenda reminders and read-only system schedules.
+- [Scheduled tasks](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/scheduled-tasks.md) for the current conversation appear under 会话详情 → 定时任务 (Session details → Scheduled tasks). Background runs appear in the execution history while chat remains available. More → Scheduled tasks lists workspace schedules, including agenda reminders and read-only system schedules.
 - [Agenda, to-dos, and reminders](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/agenda.md)
 - [Attachments, workspace files, and approvals](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/files-and-approvals.md)
 - [Appearance, connection, MCP, and app updates](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/profile-and-settings.md)
 
 ### Interface
 
-The app follows Material 3 Expressive guidance for navigation, color, and primary actions. Portrait and narrow windows use a bottom bar, wide landscape windows use a left rail, and expanded windows show side-by-side panes for chat, agenda, and settings. Open **设置 → 外观** (Settings → Appearance) to follow Android wallpaper colors or choose a fixed palette, with a separate light or dark mode preference.
+The app follows Material 3 Expressive guidance for navigation, color, and primary actions. Portrait and narrow windows use a bottom bar, wide landscape windows use a left rail, and expanded windows show side-by-side panes for chat, agenda, and settings. Open **更多 → 外观** (More → Appearance) to follow Android wallpaper colors or choose a fixed palette, with a separate light or dark mode preference.
 
 ### Health
 
@@ -106,9 +110,13 @@ Open 日程 (Agenda) to see the current week in a single pane or the current mon
 
 See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/agenda.md) for the steps and [docs/agenda-client.md](docs/agenda-client.md) for the client implementation rules.
 
+### Notifications
+
+Use the bell in Chat to see agenda reminders and scheduled task results that requested notification. Opening an item marks it as read.
+
 ### Browser handoff
 
-When the server enables its browser, Chat shows a browser control button. If the assistant requests a handoff, Chat shows the reason and an action to open the viewer. The viewer opens inside Pi Muse. Tap 「我已完成」 (Done) when finished, then return to Chat.
+When the server enables its browser, open the viewer from More → Shared browser. If the assistant requests a handoff, Chat shows the reason and an action to open the viewer. The viewer opens inside Pi Muse. Tap 「我已完成」 (Done) when finished, then return to Chat.
 
 ### Local development
 

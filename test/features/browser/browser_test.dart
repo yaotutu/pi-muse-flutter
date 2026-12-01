@@ -75,7 +75,17 @@ void main() {
           body: BrowserControls(
             api: api,
             events: events.stream,
-            builder: (action, notice) => Column(children: [?action, ?notice]),
+            builder: (action, notice) => Column(
+              children: [
+                if (action != null)
+                  IconButton(
+                    tooltip: '浏览器操控',
+                    onPressed: action,
+                    icon: const Icon(Icons.language),
+                  ),
+                ?notice,
+              ],
+            ),
           ),
         ),
       ),

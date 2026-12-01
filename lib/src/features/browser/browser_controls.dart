@@ -17,7 +17,7 @@ class BrowserControls extends StatefulWidget {
 
   final MuseApi api;
   final Stream<WorkspaceEvent> events;
-  final Widget Function(Widget? action, Widget? handoff) builder;
+  final Widget Function(VoidCallback? open, Widget? handoff) builder;
 
   @override
   State<BrowserControls> createState() => _BrowserControlsState();
@@ -82,9 +82,8 @@ class _BrowserControlsState extends State<BrowserControls> {
       final message = error is ApiException && error.status == 503
           ? '服务端浏览器暂不可用，请启动后重试'
           : '无法打开浏览器操控页，请重试';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -101,13 +100,7 @@ class _BrowserControlsState extends State<BrowserControls> {
   Widget build(BuildContext context) {
     final reason = _reason;
     return widget.builder(
-      _enabled
-          ? IconButton(
-              tooltip: '浏览器操控',
-              onPressed: _opening ? null : _open,
-              icon: const Icon(Icons.language),
-            )
-          : null,
+      _enabled ? _open : null,
       reason == null
           ? null
           : MaterialBanner(
