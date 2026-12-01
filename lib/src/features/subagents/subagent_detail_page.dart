@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../network/api.dart';
 import '../../shared/operation_feedback.dart';
+import 'subagent_habits.dart';
 import 'subagent_widgets.dart';
 import 'subagents_client.dart';
 import 'subagent_models.dart';
@@ -452,29 +453,13 @@ class _SubagentDetailPageState extends State<SubagentDetailPage> {
                     label: Text(_savingInstructions ? '保存中…' : '保存指令'),
                   ),
                 ),
-                if (instructions.habits.isNotEmpty) ...[
+                if (instructions.unconsolidatedFeedbackCount != null) ...[
                   const SizedBox(height: 8),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: Text(
-                      '已归纳行为习惯（${instructions.habits.length}）',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    children: [
-                      for (final habit in instructions.habits)
-                        ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.auto_awesome_outlined,
-                            size: 16,
-                            color: colors.primary,
-                          ),
-                          title: Text(habit.text),
-                        ),
-                    ],
+                  SubagentHabits(
+                    api: widget._api,
+                    subagentId: summary.id,
+                    habits: instructions.habits,
+                    reload: _reload,
                   ),
                 ],
               ],
