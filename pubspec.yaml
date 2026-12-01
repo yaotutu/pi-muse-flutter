@@ -1,7 +1,7 @@
 name: pi_muse_flutter
 description: Pi Muse Flutter Android client.
 publish_to: none
-version: 0.1.46+47
+version: 0.1.47+48
 environment:
   sdk: ^3.8.0
 
