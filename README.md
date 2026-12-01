@@ -44,7 +44,7 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 通知
 
-聊天顶部的铃铛汇总日程提醒和主动通知的定时任务结果。点开单条通知后标为已读。
+聊天顶部的铃铛汇总日程提醒和主动通知的定时任务结果。可筛选未读、展开正文预览，或把当前通知全部标为已读。展开预览保留未读，点开单条通知后标为已读。
 
 ### 浏览器接管
 
@@ -112,7 +112,7 @@ See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotu
 
 ### Notifications
 
-Use the bell in Chat to see agenda reminders and scheduled task results that requested notification. Opening an item marks it as read.
+Use the bell in Chat to see agenda reminders and scheduled task results that requested notification. Filter to unread, expand a preview, or mark all current notifications as read. Expanding a preview keeps the item unread. Opening an item marks it as read.
 
 ### Browser handoff
 

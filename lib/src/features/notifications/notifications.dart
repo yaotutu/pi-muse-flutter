@@ -36,7 +36,7 @@ class _NotificationsButtonState extends State<NotificationsButton> {
     builder: (context, _) => IconButton(
       tooltip: '通知',
       icon: Badge(
-        isLabelVisible: _inbox.items.any((item) => item['readAt'] == null),
+        isLabelVisible: _inbox.hasUnread,
         child: const Icon(Icons.notifications_outlined),
       ),
       onPressed: () {
@@ -71,6 +71,9 @@ class _Inbox extends ChangeNotifier {
   bool _queued = false;
   bool loading = false;
   bool failed = false;
+  bool markingAll = false;
+
+  bool get hasUnread => _records.values.any((item) => item['readAt'] == null);
 
   List<Json> get items => _records.values.toList()
     ..sort(
@@ -118,16 +121,47 @@ class _Inbox extends ChangeNotifier {
     }
   }
 
+  Future<void> _writeRead(String id) async {
+    final row = await api.post(
+      '/api/notifications/${Uri.encodeComponent(id)}/read',
+    );
+    if (_disposed) return;
+    _merge(row);
+    notifyListeners();
+  }
+
   Future<void> markRead(String id) async {
     try {
-      final row = await api.post(
-        '/api/notifications/${Uri.encodeComponent(id)}/read',
-      );
-      if (_disposed) return;
-      _merge(row);
-      notifyListeners();
+      await _writeRead(id);
     } catch (_) {
       await refresh();
+    }
+  }
+
+  Future<bool> markAllRead() async {
+    if (_disposed || markingAll || loading || failed) return false;
+    // 只处理点击时已同步的未读，操作期间新通知继续保留未读。
+    final ids = _records.values
+        .where((item) => item['readAt'] == null)
+        .map((item) => item['id'] as String)
+        .toList();
+    markingAll = true;
+    notifyListeners();
+    var succeeded = true;
+    try {
+      for (final id in ids) {
+        if (_disposed) return false;
+        try {
+          if (_records[id]?['readAt'] == null) await _writeRead(id);
+        } catch (_) {
+          succeeded = false;
+        }
+      }
+      if (!succeeded) await refresh();
+      return succeeded;
+    } finally {
+      markingAll = false;
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -139,73 +173,163 @@ class _Inbox extends ChangeNotifier {
   }
 }
 
-class _InboxPage extends StatelessWidget {
+class _InboxPage extends StatefulWidget {
   const _InboxPage({required this.inbox, required this.onOpenAgenda});
 
   final _Inbox inbox;
   final void Function(String id, Widget reminder) onOpenAgenda;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('通知')),
-    body: ListenableBuilder(
-      listenable: inbox,
-      builder: (context, _) => RefreshIndicator(
-        onRefresh: inbox.refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            if (inbox.loading) const LinearProgressIndicator(),
-            if (inbox.failed)
-              TextButton(
-                onPressed: inbox.refresh,
-                child: const Text('读取失败，点此重试'),
-              )
-            else if (!inbox.loading && inbox.items.isEmpty)
-              const ListTile(title: Text('暂无通知')),
-            for (final item in inbox.items)
-              ListTile(
-                leading: Badge(
-                  isLabelVisible: item['readAt'] == null,
-                  child: const Icon(Icons.notifications_outlined),
-                ),
-                title: Text(item['title'] as String),
-                subtitle: Text(
-                  [
-                    if (item['body'] case final String body) body,
-                    MaterialLocalizations.of(context).formatShortDate(
-                      DateTime.parse(item['occurredAt'] as String).toLocal(),
-                    ),
-                  ].join('\n'),
-                ),
-                onTap: () {
-                  if (item['readAt'] == null) {
-                    unawaited(inbox.markRead(item['id'] as String));
-                  }
-                  final target = item['target'] as Json;
-                  if (target['kind'] == 'agenda_item') {
-                    onOpenAgenda(
-                      target['itemId'] as String,
-                      _ReminderSnapshot(item),
-                    );
-                  } else {
-                    Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => _RunResultPage(
-                          api: inbox.api,
-                          target: target,
-                          notice: item,
-                        ),
-                      ),
-                    );
-                  }
-                },
-              ),
-          ],
+  State<_InboxPage> createState() => _InboxPageState();
+}
+
+class _InboxPageState extends State<_InboxPage> {
+  final _expanded = <String>{};
+  bool _unreadOnly = false;
+
+  Future<void> _markAll() async {
+    final success = await widget.inbox.markAllRead();
+    if (!mounted || success) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('部分通知的已读状态未能确认，请刷新后重试')));
+  }
+
+  void _open(Json item) {
+    if (item['readAt'] == null) {
+      unawaited(widget.inbox.markRead(item['id'] as String));
+    }
+    final target = item['target'] as Json;
+    if (target['kind'] == 'agenda_item') {
+      widget.onOpenAgenda(target['itemId'] as String, _ReminderSnapshot(item));
+    } else {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _RunResultPage(
+            api: widget.inbox.api,
+            target: target,
+            notice: item,
+          ),
         ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inbox = widget.inbox;
+    return ListenableBuilder(
+      listenable: inbox,
+      builder: (context, _) {
+        final items = inbox.items
+            .where((item) => !_unreadOnly || item['readAt'] == null)
+            .toList();
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('通知'),
+            actions: [
+              TextButton(
+                onPressed:
+                    inbox.hasUnread &&
+                        !inbox.loading &&
+                        !inbox.failed &&
+                        !inbox.markingAll
+                    ? _markAll
+                    : null,
+                child: Text(inbox.markingAll ? '正在标记…' : '全部标为已读'),
+              ),
+            ],
+          ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('全部')),
+                    ButtonSegment(value: true, label: Text('未读')),
+                  ],
+                  selected: {_unreadOnly},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _unreadOnly = selection.single),
+                ),
+              ),
+              if (inbox.loading || inbox.markingAll)
+                const LinearProgressIndicator(),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: inbox.refresh,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      if (inbox.failed)
+                        TextButton(
+                          onPressed: inbox.refresh,
+                          child: const Text('读取失败，点此重试'),
+                        )
+                      else if (!inbox.loading && items.isEmpty)
+                        ListTile(title: Text(_unreadOnly ? '没有未读通知' : '暂无通知')),
+                      for (final item in items) _row(context, item),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _row(BuildContext context, Json item) {
+    final id = item['id'] as String;
+    final body = item['body'] as String?;
+    final expanded = _expanded.contains(id);
+    return ListTile(
+      key: ValueKey(id),
+      leading: Badge(
+        isLabelVisible: item['readAt'] == null,
+        child: const Icon(Icons.notifications_outlined),
       ),
-    ),
-  );
+      title: Text(item['title'] as String),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_notificationTime(context, item)),
+          if (body != null)
+            Text(
+              body,
+              maxLines: expanded ? null : 2,
+              overflow: expanded ? null : TextOverflow.ellipsis,
+            ),
+        ],
+      ),
+      trailing: body == null
+          ? null
+          : IconButton(
+              tooltip: expanded ? '收起预览' : '展开预览',
+              icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+              onPressed: () => setState(() {
+                if (expanded) {
+                  _expanded.remove(id);
+                } else {
+                  _expanded.add(id);
+                }
+              }),
+            ),
+      onTap: () => _open(item),
+    );
+  }
+}
+
+String _notificationTime(BuildContext context, Json item) {
+  final time = DateTime.parse(item['occurredAt'] as String).toLocal();
+  final labels = MaterialLocalizations.of(context);
+  return '${labels.formatShortDate(time)} ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
 }
 
 class _ReminderSnapshot extends StatelessWidget {
@@ -215,8 +339,6 @@ class _ReminderSnapshot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final time = DateTime.parse(item['occurredAt'] as String).toLocal();
-    final labels = MaterialLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -226,9 +348,7 @@ class _ReminderSnapshot extends StatelessWidget {
         ),
         if (item['body'] case final String body)
           Text(body, textAlign: TextAlign.center),
-        Text(
-          '${labels.formatShortDate(time)} ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(time))}',
-        ),
+        Text(_notificationTime(context, item)),
       ],
     );
   }
