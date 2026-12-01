@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/api.dart';
+import 'habit_progress.dart';
 import 'subagent_models.dart';
 
 class SubagentHabits extends StatelessWidget {
@@ -35,6 +36,11 @@ class SubagentHabits extends StatelessWidget {
     tilePadding: EdgeInsets.zero,
     title: Text('已归纳行为习惯（${habits.length}）'),
     children: [
+      HabitProgress(
+        api: api,
+        path: '/api/habits/${Uri.encodeComponent(subagentId)}',
+        reload: reload,
+      ),
       for (final habit in habits)
         ListTile(
           contentPadding: EdgeInsets.zero,
