@@ -7,7 +7,7 @@ List<Widget> buildRunTimeline(
   BuildContext context,
   List<Json> runs, {
   required List<Json> Function(Json run) stepsOf,
-  required ValueChanged<String> onOpenApproval,
+  ValueChanged<String>? onOpenApproval,
 }) {
   final groups = _groupEntriesByDay(_buildTimelineEntries(runs, stepsOf));
   final theme = Theme.of(context);
@@ -33,7 +33,7 @@ List<Widget> buildRunTimeline(
 
 List<Widget> _buildDayTimelineWidgets(
   List<_TimelineEntry> entries, {
-  required ValueChanged<String> onOpenApproval,
+  required ValueChanged<String>? onOpenApproval,
 }) {
   final rows = <_TimelineDayRow>[];
   String? prevTaskKey;
@@ -373,7 +373,7 @@ class _TimelineItemRow extends StatelessWidget {
   final _TimelineEntry entry;
   final bool isFirst;
   final bool isLast;
-  final ValueChanged<String> onOpenApproval;
+  final ValueChanged<String>? onOpenApproval;
 
   @override
   Widget build(BuildContext context) {
@@ -484,10 +484,10 @@ class _TimelineItemRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: entry.approvalId != null
+            child: entry.approvalId != null && onOpenApproval != null
                 ? InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => onOpenApproval(entry.approvalId!),
+                    onTap: () => onOpenApproval!(entry.approvalId!),
                     child: content,
                   )
                 : content,

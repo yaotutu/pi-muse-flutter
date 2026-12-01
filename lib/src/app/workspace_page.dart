@@ -305,6 +305,19 @@ class _WorkspacePageState extends State<WorkspacePage> {
                         onOpenBrowser: openBrowser,
                         schedulesBuilder: (context) => SessionSchedulesTab(
                           chat: widget.chat,
+                          onOpenSession: (id) {
+                            if (widget.chat.sessionEntry(id) == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('所属会话暂不可用')),
+                              );
+                              return;
+                            }
+                            Navigator.of(
+                              context,
+                            ).popUntil((route) => route.isFirst);
+                            widget.chat.select(id);
+                            _selectDestination(WorkspaceDestination.chat);
+                          },
                           onOpenAgenda: (id) =>
                               Navigator.of(context).push<void>(
                                 MaterialPageRoute(

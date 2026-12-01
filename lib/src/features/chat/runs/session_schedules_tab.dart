@@ -6,6 +6,7 @@ import '../../../network/api.dart';
 import '../../../shared/workspace_events.dart';
 import '../chat_controller.dart';
 import 'execution_display.dart';
+import 'run_result_page.dart';
 
 class SessionSchedulesTab extends StatefulWidget {
   const SessionSchedulesTab({
@@ -13,11 +14,13 @@ class SessionSchedulesTab extends StatefulWidget {
     required this.chat,
     this.sessionId,
     this.onOpenAgenda,
+    this.onOpenSession,
   });
 
   final ChatController chat;
   final String? sessionId;
   final ValueChanged<String>? onOpenAgenda;
+  final ValueChanged<String>? onOpenSession;
 
   @override
   State<SessionSchedulesTab> createState() => SessionSchedulesTabState();
@@ -273,12 +276,42 @@ class SessionSchedulesTabState extends State<SessionSchedulesTab>
       subtitle: ['用户创建', ...scheduleParts].join(' · '),
       detail: error ?? lastResult,
       detailIsError: error != null,
-      action: job['access'] == 'editable'
-          ? TextButton(
+      action: Wrap(
+        children: [
+          if (job['access'] == 'editable')
+            TextButton(
               onPressed: () => _editUserJob(job),
               child: const Text('编辑'),
-            )
-          : null,
+            ),
+          if ((job['originSessionId'], job['lastRunId']) case (
+            final String sessionId,
+            final String runId,
+          ))
+            TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => RunResultPage(
+                    api: widget.chat.api,
+                    sessionId: sessionId,
+                    runId: runId,
+                    title: title,
+                    summary: error,
+                    onOpenSession: widget.onOpenSession == null
+                        ? null
+                        : () => widget.onOpenSession!(sessionId),
+                  ),
+                ),
+              ),
+              child: const Text('查看最近执行'),
+            ),
+          if (widget.onOpenSession != null && job['originSessionId'] is String)
+            TextButton(
+              onPressed: () =>
+                  widget.onOpenSession!(job['originSessionId'] as String),
+              child: const Text('打开所属会话'),
+            ),
+        ],
+      ),
     );
   }
 }

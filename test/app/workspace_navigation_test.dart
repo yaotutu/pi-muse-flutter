@@ -8,7 +8,72 @@ import 'package:pi_muse_flutter/src/network/api.dart';
 
 import '../support/session_test_api.dart';
 
+class _ScheduleApi extends SessionTestApi {
+  Map<String, String>? requestedRun;
+
+  @override
+  Future<Json> get(String path, {Map<String, String>? query}) async {
+    if (path == '/api/schedules') {
+      return {
+        'jobs': [
+          {'title': '测试任务', 'originSessionId': 'topic', 'lastRunId': 'run-2'},
+        ],
+      };
+    }
+    if (path == '/api/runs/status') {
+      requestedRun = query;
+      return {
+        'status': {'label': '任务执行失败', 'steps': []},
+        'result': '测试执行结果',
+      };
+    }
+    return super.get(path, query: query);
+  }
+}
+
 void main() {
+  testWidgets('latest task execution opens its owning conversation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _ScheduleApi();
+    final chat = ChatController(api, () => api)..synchronized = true;
+    final appearance = AppearanceSettings(
+      readPalette: () async => null,
+      writePalette: (_) async {},
+    );
+    addTearDown(chat.dispose);
+    addTearDown(appearance.dispose);
+    await chat.refreshDirectory();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkspacePage(
+          chat: chat,
+          api: api,
+          events: chat.workspaceEvents,
+          appearance: appearance,
+          connectionBuilder: (_) => const SizedBox(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('定时任务'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('查看最近执行'));
+    await tester.pumpAndSettle();
+    expect(api.requestedRun, {'sessionId': 'topic', 'runId': 'run-2'});
+    expect(find.text('测试执行结果'), findsOneWidget);
+    await tester.tap(find.text('打开所属会话'));
+    await tester.pumpAndSettle();
+    expect(chat.activeId, 'topic');
+    expect(find.text('执行详情'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
   testWidgets(
     'switching settings preserves the chat draft and reading position',
     (tester) async {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/api.dart';
+import '../chat/runs/run_result_page.dart';
 import '../../shared/workspace_events.dart';
 
 class NotificationsButton extends StatefulWidget {
@@ -205,10 +206,13 @@ class _InboxPageState extends State<_InboxPage> {
     } else {
       Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => _RunResultPage(
+          builder: (_) => RunResultPage(
             api: widget.inbox.api,
-            target: target,
-            notice: item,
+            sessionId: target['sessionId'] as String,
+            runId: target['runId'] as String,
+            piSessionId: target['piSessionId'] as String,
+            title: item['title'] as String,
+            summary: item['body'] as String?,
           ),
         ),
       );
@@ -352,73 +356,4 @@ class _ReminderSnapshot extends StatelessWidget {
       ],
     );
   }
-}
-
-class _RunResultPage extends StatefulWidget {
-  const _RunResultPage({
-    required this.api,
-    required this.target,
-    required this.notice,
-  });
-
-  final MuseApi api;
-  final Json target;
-  final Json notice;
-
-  @override
-  State<_RunResultPage> createState() => _RunResultPageState();
-}
-
-class _RunResultPageState extends State<_RunResultPage> {
-  late Future<Json> _result = _load();
-
-  Future<Json> _load() async {
-    final sessionId = widget.target['sessionId'] as String;
-    final query = {'sessionId': sessionId};
-    Future<void> verifySession() async {
-      final session = await widget.api.get('/api/conversation', query: query);
-      if (session['piSessionId'] != widget.target['piSessionId']) {
-        throw const ApiException(404);
-      }
-    }
-
-    await verifySession();
-    final result = await widget.api.get(
-      '/api/runs/status',
-      query: {...query, 'runId': widget.target['runId'] as String},
-    );
-    await verifySession();
-    return result;
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('执行详情')),
-    body: FutureBuilder(
-      future: _result,
-      builder: (context, snapshot) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            widget.notice['title'] as String,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          if (widget.notice['body'] case final String body) Text(body),
-          if (snapshot.connectionState != ConnectionState.done)
-            const LinearProgressIndicator()
-          else if (snapshot.error case ApiException(status: 404))
-            const Text('原执行记录已不可用')
-          else if (snapshot.hasError)
-            TextButton(
-              onPressed: () => setState(() => _result = _load()),
-              child: const Text('读取失败，点此重试'),
-            )
-          else if (snapshot.data case final data?) ...[
-            if (data['status'] case {'label': final String label}) Text(label),
-            if (data['result'] case final String result) SelectableText(result),
-          ],
-        ],
-      ),
-    ),
-  );
 }
