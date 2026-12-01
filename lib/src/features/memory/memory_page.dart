@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/api.dart';
+import 'dream_review_page.dart';
 
 const _memoryPath = '/api/memories';
 const _textLimit = 2000;
@@ -58,12 +59,30 @@ class MemoryPage extends StatefulWidget {
 
 class _MemoryPageState extends State<MemoryPage> {
   late Future<List<_Memory>> _rows = _readMemories(widget.api);
+  late var _suggestionCount = _readSuggestionCount();
   String _query = '';
+
+  Future<int?> _readSuggestionCount() async {
+    try {
+      return (await readDreamSuggestions(widget.api)).length;
+    } catch (_) {
+      // 数量暂不可用时仍可打开列表重试。
+      return null;
+    }
+  }
+
+  Future<void> _openSuggestions() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => DreamReviewPage(api: widget.api)),
+    );
+    if (mounted) await _refresh();
+  }
 
   Future<void> _refresh() async {
     final next = _readMemories(widget.api);
     setState(() {
       _rows = next;
+      _suggestionCount = _readSuggestionCount();
     });
     try {
       await next;
@@ -95,6 +114,20 @@ class _MemoryPageState extends State<MemoryPage> {
     ),
     body: Column(
       children: [
+        FutureBuilder(
+          future: _suggestionCount,
+          builder: (context, snapshot) {
+            final count = snapshot.data ?? 0;
+            return ListTile(
+              leading: const Icon(Icons.fact_check_outlined),
+              title: const Text('整理建议'),
+              trailing: count > 0
+                  ? Badge(label: Text('$count'))
+                  : const Icon(Icons.chevron_right),
+              onTap: _openSuggestions,
+            );
+          },
+        ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: TextField(

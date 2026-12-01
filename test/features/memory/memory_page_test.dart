@@ -15,11 +15,13 @@ class _Api extends MuseApi {
 
   @override
   Future<Json> get(String path, {Map<String, String>? query}) async =>
-      path.endsWith('/one')
-      ? memory
-      : {
+      switch (path) {
+        '/api/dream' => {'pending': []},
+        '/api/memories/one' => memory,
+        _ => {
           'memories': [memory],
-        };
+        },
+      };
 
   @override
   Future<Json> patch(String path, Json body) async {

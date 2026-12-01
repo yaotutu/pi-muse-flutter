@@ -44,7 +44,7 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 长期记忆
 
-从「更多 → 助手 → 记忆」搜索、新增、修改或删除服务端长期记忆。跨端编辑冲突时，核对最新内容后再保存草稿。
+从「更多 → 助手 → 记忆」搜索、新增、修改或删除服务端长期记忆。跨端编辑冲突时，核对最新内容后再保存草稿。打开「整理建议」可查看 Dream 建议的完整内容，并逐条采纳或忽略。
 
 ### 通知
 
@@ -116,7 +116,7 @@ See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotu
 
 ### Long-term memory
 
-Open More → Assistant → Memory to search, add, edit, or delete server-side memories. Review the latest entry before saving your draft after an edit conflict.
+Open More → Assistant → Memory to search, add, edit, or delete server-side memories. Review the latest entry before saving your draft after an edit conflict. Open 整理建议 (Review suggestions) to preview individual Dream suggestions and apply or dismiss them.
 
 ### Notifications
 
