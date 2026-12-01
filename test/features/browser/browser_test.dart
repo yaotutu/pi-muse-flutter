@@ -61,7 +61,7 @@ void main() {
     final events = StreamController<WorkspaceEvent>();
     addTearDown(api.close);
     addTearDown(events.close);
-    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    const channel = MethodChannel('pi_muse/browser');
     final messenger = tester.binding.defaultBinaryMessenger;
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -95,10 +95,10 @@ void main() {
     api.issued!.complete({'launchPath': api.path});
     await tester.pumpAndSettle();
     expect(
-      calls.single.arguments['url'],
+      calls.single.arguments,
       'https://muse.example:8443/browser/launch?ticket=abc-123',
     );
-    expect(calls.single.arguments['useWebView'], isFalse);
+    expect(calls.single.method, 'openViewer');
     api.handoff = null;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

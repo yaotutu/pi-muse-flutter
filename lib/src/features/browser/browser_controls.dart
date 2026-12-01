@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/services.dart';
 
 import '../../network/api.dart';
 import '../../shared/workspace_events.dart';
@@ -24,6 +24,7 @@ class BrowserControls extends StatefulWidget {
 }
 
 class _BrowserControlsState extends State<BrowserControls> {
+  static const _channel = MethodChannel('pi_muse/browser');
   late final _client = BrowserClient(widget.api);
   late final StreamSubscription<WorkspaceEvent> _events;
   late final AppLifecycleListener _lifecycle;
@@ -72,7 +73,8 @@ class _BrowserControlsState extends State<BrowserControls> {
     try {
       final uri = await _client.launchUri();
       if (!mounted) return;
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (await _channel.invokeMethod<bool>('openViewer', uri.toString()) !=
+          true) {
         throw const ApiException(0);
       }
     } catch (error) {
