@@ -22,7 +22,7 @@ const workspaceFileContentPath = '/api/workspace/files/content';
 const maxWorkspaceFileBytes = 8 * 1024 * 1024;
 // 文件原文中的控制字符在 JSON 中可能编码成 6 字节，另留文件元数据的空间。
 const _maxWorkspaceFileResponseBytes = maxWorkspaceFileBytes * 6 + 64 * 1024;
-final _errorCode = RegExp(r'^[A-Z][A-Z0-9_]{0,63}$');
+final _errorCode = RegExp(r'^[A-Z][A-Z0-9_]{0,63}$|^[a-z][a-z0-9_]{0,63}$');
 
 class MuseApi {
   MuseApi(Uri base, {String? token})

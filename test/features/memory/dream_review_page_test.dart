@@ -41,6 +41,41 @@ class _Api extends MuseApi {
 }
 
 void main() {
+  testWidgets('delete suggestion uses a dialog and keeps stale memory', (
+    tester,
+  ) async {
+    final api = _Api();
+    (api.pending.single['memoryChange'] as Json)['op'] = 'delete';
+    addTearDown(api.close);
+    await tester.pumpWidget(MaterialApp(home: MemoryPage(api: api)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('整理建议'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除记忆'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('原记忆完整内容'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(api.actions, isEmpty);
+    await tester.tap(find.text('删除记忆'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('原记忆已被修改或删除，这条建议已失效。'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '删除'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('忽略建议'));
+    await tester.pumpAndSettle();
+    expect(api.actions, ['apply', 'dismiss']);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('暂无待处理建议'), findsOneWidget);
+  });
+
   testWidgets('adopting a suggestion removes it from the review queue', (
     tester,
   ) async {

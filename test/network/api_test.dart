@@ -202,7 +202,10 @@ void main() {
         } else {
           response.statusCode = HttpStatus.conflict;
           response.headers.contentType = ContentType.json;
-          response.write('{"code":"REVISION_CONFLICT","error":"private-body"}');
+          final code = request.uri.path == '/api/dream/pending/test'
+              ? 'stale_memory'
+              : 'REVISION_CONFLICT';
+          response.write('{"code":"$code","error":"private-body"}');
         }
         await response.close();
       });
@@ -226,7 +229,19 @@ void main() {
               ),
         ),
       );
-      expect(paths, ['/api/events', '/api/conversation/run']);
+      await expectLater(
+        api.post('/api/dream/pending/test', {'action': 'apply'}),
+        throwsA(
+          isA<ApiException>()
+              .having((error) => error.status, 'status', 409)
+              .having((error) => error.code, 'code', 'stale_memory'),
+        ),
+      );
+      expect(paths, [
+        '/api/events',
+        '/api/conversation/run',
+        '/api/dream/pending/test',
+      ]);
     });
 
     test(

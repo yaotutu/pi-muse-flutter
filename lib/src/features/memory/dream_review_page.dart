@@ -66,11 +66,18 @@ class _DreamReviewPageState extends State<DreamReviewPage> {
   }
 
   Future<void> _open(DreamSuggestion row) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => _SuggestionPage(api: widget.api, suggestion: row),
-      ),
-    );
+    final review = _SuggestionPage(api: widget.api, suggestion: row);
+    if (row.deletesMemory) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => review,
+      );
+    } else {
+      await Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => review));
+    }
     if (mounted) await _refresh();
   }
 
@@ -173,6 +180,49 @@ class _SuggestionPageState extends State<_SuggestionPage> {
   @override
   Widget build(BuildContext context) {
     final row = widget.suggestion;
+    if (row.deletesMemory) {
+      final colors = Theme.of(context).colorScheme;
+      return PopScope(
+        canPop: !_busy,
+        child: AlertDialog(
+          scrollable: true,
+          title: const Text('删除这条记忆？'),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SelectableText(row.original!),
+              if (_error case final message?) ...[
+                const SizedBox(height: 12),
+                Text(message, style: TextStyle(color: colors.error)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: _busy || _unconfirmed
+                  ? null
+                  : () => _resolve('dismiss'),
+              child: const Text('忽略建议'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.error,
+                foregroundColor: colors.onError,
+              ),
+              onPressed: _busy || _stale || _unconfirmed
+                  ? null
+                  : () => _resolve('apply'),
+              child: Text(_busy ? '处理中…' : '删除'),
+            ),
+          ],
+        ),
+      );
+    }
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -185,12 +235,8 @@ class _SuggestionPageState extends State<_SuggestionPage> {
               SelectableText(original),
               const SizedBox(height: 16),
             ],
-            if (row.deletesMemory)
-              const Text('采纳后将删除这条记忆。')
-            else ...[
-              const Text('建议内容'),
-              SelectableText(row.text),
-            ],
+            const Text('建议内容'),
+            SelectableText(row.text),
             if (_error case final message?) ...[
               const SizedBox(height: 16),
               Text(message),
