@@ -5,7 +5,7 @@ import '../features/app-update/app_update_sheet.dart';
 import '../features/appearance/appearance.dart';
 import '../features/appearance/appearance_page.dart';
 import '../features/mcp/mcp_page.dart';
-import '../features/memory/memory_page.dart';
+import '../features/memory/assistant_profile_page.dart';
 import '../features/sms-sync/sms_sync.dart';
 import '../features/sms-sync/sms_sync_page.dart';
 import '../features/subagents/subagents_page.dart';

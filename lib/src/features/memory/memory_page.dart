@@ -6,29 +6,6 @@ import 'dream_review_page.dart';
 const _memoryPath = '/api/memories';
 const _textLimit = 2000;
 
-class AssistantPage extends StatelessWidget {
-  const AssistantPage({super.key, required this.api});
-
-  final MuseApi api;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('助手')),
-    body: ListView(
-      children: [
-        ListTile(
-          leading: const Icon(Icons.memory_outlined),
-          title: const Text('记忆'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(
-            context,
-          ).push<void>(MaterialPageRoute(builder: (_) => MemoryPage(api: api))),
-        ),
-      ],
-    ),
-  );
-}
-
 class _Memory {
   _Memory(Json row)
     : id = row['id'] as String,
