@@ -21,14 +21,14 @@ class AssistantPage extends StatelessWidget {
             context,
           ).push<void>(MaterialPageRoute(builder: (_) => MemoryPage(api: api))),
         ),
-        for (final field in _ProfileField.values)
+        for (final field in _AssistantDocument.values)
           ListTile(
             leading: Icon(field.icon),
             title: Text(field.title),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
-                builder: (_) => _ProfilePage(api: api, field: field),
+                builder: (_) => _AssistantDocumentPage(api: api, field: field),
               ),
             ),
           ),
@@ -37,27 +37,37 @@ class AssistantPage extends StatelessWidget {
   );
 }
 
-enum _ProfileField {
+enum _AssistantDocument {
   soul('助手人设', Icons.smart_toy_outlined),
-  user('我的资料', Icons.person_outline);
+  user('我的资料', Icons.person_outline),
+  instructions('助手指令', Icons.article_outlined);
 
-  const _ProfileField(this.title, this.icon);
+  const _AssistantDocument(this.title, this.icon);
   final String title;
   final IconData icon;
+
+  String get path =>
+      this == instructions ? '/api/assistant/instructions' : '/api/profile';
+  String get conflictCode => this == instructions
+      ? 'INSTRUCTIONS_VERSION_CONFLICT'
+      : 'PROFILE_VERSION_CONFLICT';
+
+  Json patch(String text, String expected) => this == instructions
+      ? {'instructions': text, 'expectedInstructions': expected}
+      : {'field': name, 'text': text, 'expectedText': expected};
 }
 
-class _ProfilePage extends StatefulWidget {
-  const _ProfilePage({required this.api, required this.field});
+class _AssistantDocumentPage extends StatefulWidget {
+  const _AssistantDocumentPage({required this.api, required this.field});
 
   final MuseApi api;
-  final _ProfileField field;
+  final _AssistantDocument field;
 
   @override
-  State<_ProfilePage> createState() => _ProfilePageState();
+  State<_AssistantDocumentPage> createState() => _AssistantDocumentPageState();
 }
 
-class _ProfilePageState extends State<_ProfilePage> {
-  static const _path = '/api/profile';
+class _AssistantDocumentPageState extends State<_AssistantDocumentPage> {
   static const _limit = 20000;
   final _draft = TextEditingController();
   String? _base;
@@ -80,7 +90,7 @@ class _ProfilePageState extends State<_ProfilePage> {
   }
 
   Future<String> _read() async =>
-      (await widget.api.get(_path))[widget.field.name] as String;
+      (await widget.api.get(widget.field.path))[widget.field.name] as String;
 
   Future<void> _refresh() async {
     if (_busy) return;
@@ -127,15 +137,14 @@ class _ProfilePageState extends State<_ProfilePage> {
       _error = null;
     });
     try {
-      final result = await widget.api.patch(_path, {
-        'field': widget.field.name,
-        'text': text,
-        'expectedText': base,
-      });
+      final result = await widget.api.patch(
+        widget.field.path,
+        widget.field.patch(text, base),
+      );
       if (mounted) _finish(result[widget.field.name] as String);
     } catch (error) {
       final conflict =
-          error is ApiException && error.code == 'PROFILE_VERSION_CONFLICT';
+          error is ApiException && error.code == widget.field.conflictCode;
       if (conflict || isWriteOutcomeUnknown(error)) {
         try {
           final current = await _read();
@@ -180,14 +189,14 @@ class _ProfilePageState extends State<_ProfilePage> {
                       minLines: 6,
                       maxLines: 14,
                       maxLength: _limit,
-                      decoration: const InputDecoration(
-                        labelText: '资料内容',
+                      decoration: InputDecoration(
+                        labelText: widget.field.title,
                         border: OutlineInputBorder(),
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
                     if (latest != null) ...[
-                      const Text('资料已在另一端修改。核对服务端最新版后，可以继续保存草稿。'),
+                      const Text('内容已在另一端修改。核对服务端最新版后，可以继续保存草稿。'),
                       const SizedBox(height: 8),
                       SelectableText(latest.isEmpty ? '服务端内容为空' : latest),
                       TextButton(

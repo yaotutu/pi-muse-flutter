@@ -48,7 +48,7 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 助手与用户资料
 
-在「更多 → 助手」打开「助手人设」或「我的资料」。点「编辑」修改，保存只更新当前资料。
+在「更多 → 助手」打开「助手人设」或「我的资料」。点「编辑」修改，保存只更新当前资料。同一菜单中的「助手指令」可查看或编辑共享指令，保存后各会话从下一轮读取。
 
 ### 长期记忆
 
@@ -128,7 +128,7 @@ In More → Subagents → SMS assistant, expand the behavioral habits section to
 
 ### Assistant and user profiles
 
-In More → Assistant, open the assistant persona or your profile. Saving updates only the selected profile.
+In More → Assistant, open the assistant persona or your profile. Saving updates only the selected profile. Open Assistant instructions in the same menu to edit the shared instructions. Conversations read the saved instructions on their next turn.
 
 ### Long-term memory
 
