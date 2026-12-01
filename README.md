@@ -44,7 +44,7 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 行为习惯
 
-在「更多 → 子代理 → 短信助手」展开「已归纳行为习惯」，可查看全文、新增、编辑和确认删除。区块内显示待归纳反馈数量和最近结果，有待处理反馈时可选择「立即归纳」。
+在「更多 → 子代理 → 短信助手」展开「已归纳行为习惯」，可查看全文、新增、编辑和确认删除。区块内显示待归纳反馈数量和最近结果，点待归纳数量可预览通知摘要和反馈，有待处理反馈时可选择「立即归纳」。
 
 ### 长期记忆
 
@@ -120,7 +120,7 @@ See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotu
 
 ### Behavioral habits
 
-In More → Subagents → SMS assistant, expand the behavioral habits section to view, add, edit, or confirm deletion of a habit. The section shows the pending feedback count and the last result. Select 立即归纳 (Consolidate now) when feedback is pending.
+In More → Subagents → SMS assistant, expand the behavioral habits section to view, add, edit, or confirm deletion of a habit. The section shows the pending feedback count and the last result. Tap the pending count to preview notification summaries and feedback. Select 立即归纳 (Consolidate now) when feedback is pending.
 
 ### Long-term memory
 

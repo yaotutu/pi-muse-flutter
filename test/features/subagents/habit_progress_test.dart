@@ -19,6 +19,16 @@ class _Api extends MuseApi {
       'unconsolidatedCount': count,
       'running': false,
       'lastRunStatus': status,
+      'pendingSignals': [
+        if (count > 0)
+          {
+            'summary': '测试通知摘要',
+            'reaction': 'dislike',
+            'saved': true,
+            'comments': ['测试纠偏评论'],
+            'commentsTruncated': true,
+          },
+      ],
     };
   }
 
@@ -61,9 +71,23 @@ void main() {
           tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
           isNull,
         );
+        await tester.tap(find.text('待归纳反馈 1 条'));
+        await tester.pumpAndSettle();
+        expect(find.text('已展示 1 条，共 1 条'), findsOneWidget);
+        expect(find.widgetWithText(SelectableText, '测试通知摘要'), findsOneWidget);
+        expect(find.text('已点踩'), findsOneWidget);
+        expect(find.text('已收藏'), findsOneWidget);
+        expect(find.widgetWithText(SelectableText, '测试纠偏评论'), findsOneWidget);
+        expect(find.text('部分评论内容已省略'), findsOneWidget);
         api.status = succeeds ? 'succeeded' : 'failed';
         api.count = succeeds ? 0 : 1;
         api.completion.complete();
+        await tester.pumpAndSettle();
+        expect(
+          find.text(succeeds ? '暂无待归纳反馈' : '已展示 1 条，共 1 条'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('关闭'));
         await tester.pumpAndSettle();
         expect(find.text(succeeds ? '最近归纳：成功' : '最近归纳：失败'), findsOneWidget);
         expect(find.text('待归纳反馈 ${api.count} 条'), findsOneWidget);

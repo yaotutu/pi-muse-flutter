@@ -21,7 +21,8 @@ class HabitProgress extends StatefulWidget {
 }
 
 class _HabitProgressState extends State<HabitProgress> {
-  Json? _overview;
+  final _overviewState = ValueNotifier<Json?>(null);
+  Json? get _overview => _overviewState.value;
   bool _busy = false;
   String? _error;
   Timer? _poll;
@@ -35,6 +36,7 @@ class _HabitProgressState extends State<HabitProgress> {
   @override
   void dispose() {
     _poll?.cancel();
+    _overviewState.dispose();
     super.dispose();
   }
 
@@ -50,7 +52,7 @@ class _HabitProgressState extends State<HabitProgress> {
     try {
       final next = await widget.api.get(widget.path);
       if (!mounted) return;
-      _overview = next;
+      _overviewState.value = next;
       final running = next['running'] == true;
       _error = reconcile && !running && next['lastRunAt'] == previous
           ? '未确认归纳结果，请核对待处理数量后重试。'
@@ -94,6 +96,20 @@ class _HabitProgressState extends State<HabitProgress> {
     }
   }
 
+  void _openPreview() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => ValueListenableBuilder<Json?>(
+        valueListenable: _overviewState,
+        builder: (context, overview, _) => _PendingFeedbackDialog(
+          count: overview?['unconsolidatedCount'] as int? ?? 0,
+          samples: (overview?['pendingSignals'] as List? ?? const [])
+              .cast<Json>(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final overview = _overview;
@@ -118,7 +134,12 @@ class _HabitProgressState extends State<HabitProgress> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (count != null) Text('待归纳反馈 $count 条'),
+          if (count != null)
+            TextButton.icon(
+              onPressed: _openPreview,
+              icon: const Icon(Icons.preview_outlined),
+              label: Text('待归纳反馈 $count 条'),
+            ),
           if (overview != null)
             Text(lastStatus == null ? '暂无归纳记录' : '最近归纳：$lastStatus$time'),
           if (running) const Text('正在归纳…'),
@@ -145,6 +166,77 @@ class _HabitProgressState extends State<HabitProgress> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PendingFeedbackDialog extends StatelessWidget {
+  const _PendingFeedbackDialog({required this.count, required this.samples});
+
+  final int count;
+  final List<Json> samples;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('待归纳反馈'),
+    scrollable: true,
+    content: SizedBox(
+      width: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (count == 0)
+            const Text('暂无待归纳反馈')
+          else
+            Text('已展示 ${samples.length} 条，共 $count 条'),
+          for (final sample in samples) ...[
+            const Divider(height: 24),
+            _FeedbackSample(sample: sample),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('关闭'),
+      ),
+    ],
+  );
+}
+
+class _FeedbackSample extends StatelessWidget {
+  const _FeedbackSample({required this.sample});
+
+  final Json sample;
+
+  @override
+  Widget build(BuildContext context) {
+    final comments = (sample['comments'] as List).cast<String>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectableText(sample['summary'] as String),
+        Wrap(
+          spacing: 12,
+          children: [
+            if (sample['reaction'] == 'like') const Text('已点赞'),
+            if (sample['reaction'] == 'dislike') const Text('已点踩'),
+            if (sample['saved'] == true) const Text('已收藏'),
+          ],
+        ),
+        if (comments.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          const Text('评论'),
+          for (final comment in comments)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: SelectableText(comment),
+            ),
+        ],
+        if (sample['commentsTruncated'] == true) const Text('部分评论内容已省略'),
+      ],
     );
   }
 }
