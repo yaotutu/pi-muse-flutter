@@ -42,6 +42,10 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 操作步骤见 [Pi Muse 用户手册：日程、待办与提醒](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/agenda.md)，客户端实现约定见 [docs/agenda-client.md](docs/agenda-client.md)。
 
+### 长期记忆
+
+从「更多 → 助手 → 记忆」搜索、新增、修改或删除服务端长期记忆。跨端编辑冲突时，核对最新内容后再保存草稿。
+
 ### 通知
 
 聊天顶部的铃铛汇总日程提醒和主动通知的定时任务结果。可筛选未读、展开正文预览，或把当前通知全部标为已读。展开预览保留未读，点开单条通知后标为已读。
@@ -109,6 +113,10 @@ Open 日程 (Agenda) to see the current week in a single pane or the current mon
 - When the server supports chat references, you can tap a completed or unfinished item’s name in an agenda reply to preview it in the chat. Tap 查看详情 (View details) to open the item page. After saving an item, you can also open it with 查看事项 (View item) or 修改时间 (Edit time) on the receipt card.
 
 See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotutu/pi-muse/blob/main/docs/manual/en/agenda.md) for the steps and [docs/agenda-client.md](docs/agenda-client.md) for the client implementation rules.
+
+### Long-term memory
+
+Open More → Assistant → Memory to search, add, edit, or delete server-side memories. Review the latest entry before saving your draft after an edit conflict.
 
 ### Notifications
 

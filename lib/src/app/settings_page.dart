@@ -5,6 +5,7 @@ import '../features/app-update/app_update_sheet.dart';
 import '../features/appearance/appearance.dart';
 import '../features/appearance/appearance_page.dart';
 import '../features/mcp/mcp_page.dart';
+import '../features/memory/memory_page.dart';
 import '../features/sms-sync/sms_sync.dart';
 import '../features/sms-sync/sms_sync_page.dart';
 import '../features/subagents/subagents_page.dart';
@@ -17,6 +18,7 @@ enum SettingsSection {
   connection,
   mcp,
   subagents,
+  assistant,
   smsSync,
   updates,
   schedules,
@@ -85,6 +87,13 @@ class SettingsPage extends StatelessWidget {
       icon: Icons.smart_toy_outlined,
       label: 'Subagent',
       builder: (_) => SubagentsPage(api: api),
+      enabled: !connectionExpired,
+    ),
+    (
+      section: SettingsSection.assistant,
+      icon: Icons.psychology_outlined,
+      label: '助手',
+      builder: (_) => AssistantPage(api: api),
       enabled: !connectionExpired,
     ),
     if (SmsSync.supported)

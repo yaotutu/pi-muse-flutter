@@ -204,7 +204,7 @@ void main() {
     );
     expect(schedules.enabled, isFalse);
     expect(schedules.onTap, isNull);
-    expect(find.text('服务器连接已失效'), findsNWidgets(3));
+    expect(find.text('服务器连接已失效'), findsNWidgets(4));
     await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
     expect(find.text('主题模式'), findsOneWidget);
