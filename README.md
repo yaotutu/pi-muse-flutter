@@ -44,7 +44,7 @@ Pi Muse 的 Flutter Android 客户端，通过 HTTP/SSE 连接自部署的 [Pi M
 
 ### 浏览器接管
 
-服务端启用浏览器后，聊天顶部会显示「浏览器操控」。助手请求人工接管时，聊天中会显示原因及「打开操控页」。在系统浏览器里完成操作后，点「我已完成」，再返回 Pi Muse。
+服务端启用浏览器后，聊天顶部会显示「浏览器操控」。助手请求人工接管时，聊天中会显示原因及「打开操控页」。操控页在 Pi Muse 内打开。处理后点「我已完成」，再点「返回聊天」。
 
 ### 本地开发
 
@@ -108,7 +108,7 @@ See the [Pi Muse manual: Agenda, to-dos, and reminders](https://github.com/yaotu
 
 ### Browser handoff
 
-When the server enables its browser, Chat shows a browser control button. If the assistant requests a handoff, Chat shows the reason and an action to open the viewer. Finish in the system browser, tap 「我已完成」 (Done), and return to Pi Muse.
+When the server enables its browser, Chat shows a browser control button. If the assistant requests a handoff, Chat shows the reason and an action to open the viewer. The viewer opens inside Pi Muse. Tap 「我已完成」 (Done) when finished, then return to Chat.
 
 ### Local development
 

@@ -1,13 +1,12 @@
 package com.pimuse.pi_muse_flutter.browser
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** 将已校验的浏览器操控页交给 Android 的网页处理程序。 */
+/** 在 Pi Muse 内打开已校验的浏览器操控页。 */
 internal class BrowserChannel(activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "pi_muse/browser")
 
@@ -23,10 +22,8 @@ internal class BrowserChannel(activity: Activity, messenger: BinaryMessenger) {
                 return@setMethodCallHandler
             }
             try {
-                activity.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+                activity.startActivity(Intent(activity, BrowserViewerActivity::class.java).setData(uri))
                 result.success(true)
-            } catch (_: ActivityNotFoundException) {
-                result.success(false)
             } catch (_: SecurityException) {
                 result.success(false)
             }
