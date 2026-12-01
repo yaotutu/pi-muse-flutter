@@ -56,7 +56,7 @@ void main() {
             body: NotificationsButton(
               api: api,
               events: events.stream,
-              onOpenAgenda: opened.add,
+              onOpenAgenda: (id, _) => opened.add(id),
             ),
           ),
         ),

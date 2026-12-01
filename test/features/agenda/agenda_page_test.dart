@@ -35,6 +35,31 @@ String _today() =>
     formatAgendaDate(agendaTimeInZone(DateTime.now(), 'Asia/Shanghai')!);
 
 void main() {
+  testWidgets('deleted agenda reminder keeps its snapshot without retry', (
+    tester,
+  ) async {
+    final api = AgendaTestApi();
+    final agenda = AgendaController(
+      client: AgendaClient(api),
+      events: const Stream.empty(),
+    );
+    addTearDown(api.close);
+    addTearDown(agenda.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AgendaItemPage(
+          agenda: agenda,
+          itemId: 'deleted',
+          missingItemContext: const Text('原始提醒内容'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('事项不存在或已被删除'), findsOneWidget);
+    expect(find.text('原始提醒内容'), findsOneWidget);
+    expect(find.text('重试'), findsNothing);
+  });
+
   testWidgets(
     'agenda row swipes reveal actions and deletion needs confirmation',
     (tester) async {

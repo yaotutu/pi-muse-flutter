@@ -17,12 +17,14 @@ class AgendaItemPage extends StatefulWidget {
     this.itemId,
     this.focusTime = false,
     this.initialScheduleDay,
+    this.missingItemContext,
   });
 
   final AgendaController agenda;
   final String? itemId;
   final bool focusTime;
   final DateTime? initialScheduleDay;
+  final Widget? missingItemContext;
 
   @override
   State<AgendaItemPage> createState() => _AgendaItemPageState();
@@ -40,6 +42,7 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
   bool _dueChanged = false;
   String? _error;
   String? _readError;
+  bool _itemMissing = false;
   int _readGeneration = 0;
   int _invalidations = 0;
   Timer? _reminderTimer;
@@ -81,6 +84,7 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
       setState(() {
         _loading = false;
         _readError = null;
+        _itemMissing = false;
         final previous = _item;
         if (previous == null || _title.text == previous.title) {
           _title.text = item.title;
@@ -98,6 +102,7 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
       setState(() {
         _loading = false;
         _readError = agendaErrorMessage(failure);
+        _itemMissing = failure is ApiException && failure.status == 404;
       });
     }
   }
@@ -407,14 +412,19 @@ class _AgendaItemPageState extends State<AgendaItemPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(readError, textAlign: TextAlign.center),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: () {
-                          setState(() => _loading = true);
-                          unawaited(_load());
-                        },
-                        child: const Text('重试'),
-                      ),
+                      if (_itemMissing && widget.missingItemContext != null) ...[
+                        const SizedBox(height: 12),
+                        ?widget.missingItemContext,
+                      ] else ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: () {
+                            setState(() => _loading = true);
+                            unawaited(_load());
+                          },
+                          child: const Text('重试'),
+                        ),
+                      ],
                     ],
                   ),
                 ),

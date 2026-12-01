@@ -15,7 +15,7 @@ class NotificationsButton extends StatefulWidget {
 
   final MuseApi api;
   final Stream<WorkspaceEvent> events;
-  final ValueChanged<String> onOpenAgenda;
+  final void Function(String id, Widget reminder) onOpenAgenda;
 
   @override
   State<NotificationsButton> createState() => _NotificationsButtonState();
@@ -143,7 +143,7 @@ class _InboxPage extends StatelessWidget {
   const _InboxPage({required this.inbox, required this.onOpenAgenda});
 
   final _Inbox inbox;
-  final ValueChanged<String> onOpenAgenda;
+  final void Function(String id, Widget reminder) onOpenAgenda;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -184,7 +184,10 @@ class _InboxPage extends StatelessWidget {
                   }
                   final target = item['target'] as Json;
                   if (target['kind'] == 'agenda_item') {
-                    onOpenAgenda(target['itemId'] as String);
+                    onOpenAgenda(
+                      target['itemId'] as String,
+                      _ReminderSnapshot(item),
+                    );
                   } else {
                     Navigator.of(context).push<void>(
                       MaterialPageRoute(
@@ -203,6 +206,32 @@ class _InboxPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _ReminderSnapshot extends StatelessWidget {
+  const _ReminderSnapshot(this.item);
+
+  final Json item;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = DateTime.parse(item['occurredAt'] as String).toLocal();
+    final labels = MaterialLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          item['title'] as String,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (item['body'] case final String body)
+          Text(body, textAlign: TextAlign.center),
+        Text(
+          '${labels.formatShortDate(time)} ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(time))}',
+        ),
+      ],
+    );
+  }
 }
 
 class _RunResultPage extends StatefulWidget {

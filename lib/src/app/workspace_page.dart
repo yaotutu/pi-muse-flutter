@@ -112,12 +112,20 @@ class _WorkspacePageState extends State<WorkspacePage> {
     (_) => AgendaItemPage(agenda: _agenda, itemId: ref.id),
   );
 
-  void _openAgendaReceipt(String id, bool focusTime) {
+  void _openAgendaReceipt(
+    String id,
+    bool focusTime, {
+    Widget? missingItemContext,
+  }) {
     FocusManager.instance.primaryFocus?.unfocus();
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            AgendaItemPage(agenda: _agenda, itemId: id, focusTime: focusTime),
+        builder: (_) => AgendaItemPage(
+          agenda: _agenda,
+          itemId: id,
+          focusTime: focusTime,
+          missingItemContext: missingItemContext,
+        ),
       ),
     );
   }
@@ -131,8 +139,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
       });
       return;
     }
-    Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: widget.connectionBuilder));
   }
 
   Widget _sessionPanel(BuildContext context, {bool inDrawer = false}) {
@@ -218,8 +227,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
         body: KeyedSubtree(
           key: _contentKey,
           child: AppBarTheme(
-            data: AppBarTheme.of(context)
-                .copyWith(toolbarHeight: layout.toolbarHeight),
+            data: AppBarTheme.of(
+              context,
+            ).copyWith(toolbarHeight: layout.toolbarHeight),
             child: BrowserControls(
               api: widget.api,
               events: widget.events,
@@ -241,7 +251,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
                         headerAction: NotificationsButton(
                           api: widget.api,
                           events: widget.events,
-                          onOpenAgenda: (id) => _openAgendaReceipt(id, false),
+                          onOpenAgenda: (id, reminder) => _openAgendaReceipt(
+                            id,
+                            false,
+                            missingItemContext: reminder,
+                          ),
                         ),
                         notice: handoff,
                       ),
@@ -291,8 +305,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
                         onOpenBrowser: openBrowser,
                         schedulesBuilder: (context) => SessionSchedulesTab(
                           chat: widget.chat,
-                          onOpenAgenda: (id) => Navigator.of(context)
-                              .push<void>(
+                          onOpenAgenda: (id) =>
+                              Navigator.of(context).push<void>(
                                 MaterialPageRoute(
                                   builder: (_) => AgendaItemPage(
                                     agenda: _agenda,
